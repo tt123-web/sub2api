@@ -112,6 +112,9 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsChatCompletions(
 		useUpstreamStream,
 	)
 
+	// 注入账号级上游自定义请求头（账号在本次处理内固定，循环各次重试复用）。
+	ctx = WithUpstreamCustomHeaders(ctx, account.GetCustomHeaders())
+
 	var resp *http.Response
 	for attempt := 1; attempt <= geminiMaxRetries; attempt++ {
 		upstreamReq, idHeader, err := buildReq(ctx)

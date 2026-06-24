@@ -3630,6 +3630,14 @@ export default {
           hint: 'Forward requests to a custom relay service. Proxy URL will be passed as a query parameter.',
           urlHint: 'Relay service URL (e.g., https://relay.example.com)',
         },
+        customHeaders: {
+          label: 'Custom Request Headers',
+          hint: 'HTTP headers injected when this account forwards to upstream (e.g. X-Forwarded-For for an upstream IP allowlist). Applies whether direct or via a proxy.',
+          namePlaceholder: 'Header name (e.g. X-Forwarded-For)',
+          valuePlaceholder: 'Value (e.g. 13.115.232.238)',
+          add: 'Add header',
+          protectedHint: 'Authorization, x-api-key, Host and Content-Length are protected and cannot be overridden.',
+        },
         clientAffinity: {
           label: 'Client Affinity Scheduling',
           hint: 'When enabled, new sessions prefer accounts previously used by this client to reduce account switching'
@@ -4200,9 +4208,6 @@ export default {
       createProxy: 'Create Proxy',
       editProxy: 'Edit Proxy',
       deleteProxy: 'Delete Proxy',
-      ad: {
-        inline: 'Need proxy IP?'
-      },
       dataImport: 'Import',
       dataExportSelected: 'Export Selected',
       dataImportTitle: 'Import Proxies',

@@ -616,6 +616,7 @@ urlFallbackLoop:
 			if err != nil {
 				return nil, err
 			}
+			upstreamReq = upstreamReq.WithContext(WithUpstreamCustomHeaders(upstreamReq.Context(), p.account.GetCustomHeaders()))
 
 			resp, err = p.httpUpstream.Do(upstreamReq, p.proxyURL, p.account.ID, p.account.Concurrency)
 			if err == nil && resp == nil {
@@ -2263,6 +2264,7 @@ func (s *AntigravityGatewayService) ForwardGemini(ctx context.Context, c *gin.Co
 				if err == nil {
 					fallbackReq, err := antigravity.NewAPIRequest(ctx, upstreamAction, accessToken, fallbackWrapped)
 					if err == nil {
+						fallbackReq = fallbackReq.WithContext(WithUpstreamCustomHeaders(fallbackReq.Context(), account.GetCustomHeaders()))
 						fallbackResp, err := s.httpUpstream.Do(fallbackReq, proxyURL, account.ID, account.Concurrency)
 						if err == nil && fallbackResp.StatusCode < 400 {
 							_ = resp.Body.Close()
@@ -4304,6 +4306,7 @@ func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.
 	if err != nil {
 		return nil, fmt.Errorf("create upstream request: %w", err)
 	}
+	req = req.WithContext(WithUpstreamCustomHeaders(req.Context(), account.GetCustomHeaders()))
 
 	// 设置请求头
 	req.Header.Set("Content-Type", "application/json")

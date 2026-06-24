@@ -2608,6 +2608,9 @@ func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccou
 	}
 	// 预计算固定时间重置的下次重置时间
 	if account.Extra != nil {
+		if err := ValidateCustomHeaders(account.Extra); err != nil {
+			return nil, infraerrors.BadRequest("ACCOUNT_CUSTOM_HEADERS_INVALID", err.Error())
+		}
 		if err := ValidateQuotaResetConfig(account.Extra); err != nil {
 			return nil, err
 		}
@@ -2717,6 +2720,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 			delete(account.Extra, "antigravity_credits_overages") // 清理旧版 overages 运行态
 		}
 		// 校验并预计算固定时间重置的下次重置时间
+		if err := ValidateCustomHeaders(account.Extra); err != nil {
+			return nil, infraerrors.BadRequest("ACCOUNT_CUSTOM_HEADERS_INVALID", err.Error())
+		}
 		if err := ValidateQuotaResetConfig(account.Extra); err != nil {
 			return nil, err
 		}

@@ -3390,6 +3390,7 @@ func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthrough(
 	body []byte,
 	token string,
 ) (*http.Request, error) {
+	ctx = WithUpstreamCustomHeaders(ctx, account.GetCustomHeaders())
 	targetURL := openaiPlatformAPIURL
 	switch account.Type {
 	case AccountTypeOAuth:
@@ -4146,6 +4147,7 @@ func writeOpenAIPassthroughResponseHeaders(dst http.Header, src http.Header, fil
 }
 
 func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Context, account *Account, body []byte, token string, isStream bool, promptCacheKey string, isCodexCLI bool) (*http.Request, error) {
+	ctx = WithUpstreamCustomHeaders(ctx, account.GetCustomHeaders())
 	// Determine target URL based on account type
 	var targetURL string
 	switch account.Type {

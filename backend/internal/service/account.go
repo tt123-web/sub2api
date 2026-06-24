@@ -769,6 +769,90 @@ func (a *Account) GetExtraString(key string) string {
 	return ""
 }
 
+// GetCustomHeaders 返回该账号配置的自定义上游请求头（存于 extra["custom_headers"]）。
+// 转发到上游时注入（对该账号每次直连/转发都生效）。非法 header 名/值会被跳过；无配置返回 nil。
+func (a *Account) GetCustomHeaders() map[string]string {
+	if a == nil || a.Extra == nil {
+		return nil
+	}
+	raw, ok := a.Extra["custom_headers"].(map[string]any)
+	if !ok || len(raw) == 0 {
+		return nil
+	}
+	result := make(map[string]string, len(raw))
+	for k, v := range raw {
+		name := strings.TrimSpace(k)
+		if !isValidHeaderName(name) {
+			continue
+		}
+		s, ok := v.(string)
+		if !ok || !isValidHeaderValue(s) {
+			continue
+		}
+		result[name] = s
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
+}
+
+// ValidateCustomHeaders 校验 extra["custom_headers"] 的结构与合法性。
+// 允许不存在（nil）；存在时必须是 string→string，名为合法 token，名/值不含 CR/LF。
+func ValidateCustomHeaders(extra map[string]any) error {
+	if extra == nil {
+		return nil
+	}
+	rawAny, ok := extra["custom_headers"]
+	if !ok || rawAny == nil {
+		return nil
+	}
+	raw, ok := rawAny.(map[string]any)
+	if !ok {
+		return errors.New("custom_headers must be an object of header name to string value")
+	}
+	for k, v := range raw {
+		name := strings.TrimSpace(k)
+		if name == "" {
+			return errors.New("custom_headers contains an empty header name")
+		}
+		if !isValidHeaderName(name) {
+			return errors.New("custom_headers contains an invalid header name: " + k)
+		}
+		s, ok := v.(string)
+		if !ok {
+			return errors.New("custom_headers value must be a string for header: " + name)
+		}
+		if !isValidHeaderValue(s) {
+			return errors.New("custom_headers value contains illegal characters for header: " + name)
+		}
+	}
+	return nil
+}
+
+// isValidHeaderName 判断是否为合法的 HTTP header 字段名（RFC 7230 token）。
+func isValidHeaderName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		// token 字符集：ASCII 可见字符，排除分隔符
+		if r < 0x21 || r > 0x7E {
+			return false
+		}
+		switch r {
+		case '(', ')', '<', '>', '@', ',', ';', ':', '\\', '"', '/', '[', ']', '?', '=', '{', '}':
+			return false
+		}
+	}
+	return true
+}
+
+// isValidHeaderValue 拒绝包含 CR/LF/NUL 的值，防止 header 注入。
+func isValidHeaderValue(value string) bool {
+	return !strings.ContainsAny(value, "\r\n\x00")
+}
+
 func (a *Account) GetClaudeUserID() string {
 	if v := strings.TrimSpace(a.GetExtraString("claude_user_id")); v != "" {
 		return v

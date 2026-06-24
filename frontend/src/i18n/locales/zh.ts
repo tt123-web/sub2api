@@ -3779,6 +3779,14 @@ export default {
           hint: '启用后将请求转发到自定义中继服务，代理地址将作为 URL 参数传递给中继服务',
           urlHint: '中继服务地址（如 https://relay.example.com）',
         },
+        customHeaders: {
+          label: '自定义请求头',
+          hint: '该账号转发到上游时注入的 HTTP 请求头（如配合上游 IP 白名单的 X-Forwarded-For）。直连或走代理都生效。',
+          namePlaceholder: '请求头名称（如 X-Forwarded-For）',
+          valuePlaceholder: '值（如 13.115.232.238）',
+          add: '添加请求头',
+          protectedHint: 'Authorization、x-api-key、Host、Content-Length 受保护，无法覆盖。',
+        },
         clientAffinity: {
           label: '客户端亲和调度',
           hint: '启用后，新会话会优先调度到该客户端之前使用过的账号，避免频繁切换账号'
@@ -4292,9 +4300,6 @@ export default {
       createProxy: '添加代理',
       editProxy: '编辑代理',
       deleteProxy: '删除代理',
-      ad: {
-        inline: '正在寻找合适的代理 IP？'
-      },
       deleteConfirmMessage: "确定要删除代理 '{name}' 吗？",
       testProxy: '测试代理',
       dataImport: '导入',

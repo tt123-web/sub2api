@@ -1284,9 +1284,53 @@
       <div>
         <div class="mb-1 flex items-center gap-2">
           <label class="input-label mb-0">{{ t('admin.accounts.proxy') }}</label>
-          <ProxyAdBanner />
         </div>
         <ProxySelector v-model="form.proxy_id" :proxies="proxies" />
+      </div>
+
+      <!-- Custom Request Headers -->
+      <div>
+        <div class="mb-1">
+          <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.customHeaders.label') }}</label>
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {{ t('admin.accounts.quotaControl.customHeaders.hint') }}
+          </p>
+        </div>
+        <div class="space-y-2">
+          <div v-for="(row, idx) in customHeaderRows" :key="idx" class="flex items-center gap-2">
+            <input
+              v-model="row.name"
+              type="text"
+              class="input flex-1"
+              :placeholder="t('admin.accounts.quotaControl.customHeaders.namePlaceholder')"
+            />
+            <input
+              v-model="row.value"
+              type="text"
+              class="input flex-1"
+              :placeholder="t('admin.accounts.quotaControl.customHeaders.valuePlaceholder')"
+            />
+            <button
+              type="button"
+              class="flex-shrink-0 text-gray-400 hover:text-red-500"
+              @click="removeCustomHeaderRow(idx)"
+            >
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="mt-2 text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400"
+          @click="addCustomHeaderRow"
+        >
+          + {{ t('admin.accounts.quotaControl.customHeaders.add') }}
+        </button>
+        <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
+          {{ t('admin.accounts.quotaControl.customHeaders.protectedHint') }}
+        </p>
       </div>
 
       <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -2394,7 +2438,6 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import ProxySelector from '@/components/common/ProxySelector.vue'
-import ProxyAdBanner from '@/components/common/ProxyAdBanner.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
@@ -2575,6 +2618,33 @@ const cacheTTLOverrideEnabled = ref(false)
 const cacheTTLOverrideTarget = ref<string>('5m')
 const customBaseUrlEnabled = ref(false)
 const customBaseUrl = ref('')
+
+// 账号级自定义上游请求头（存入 account.extra.custom_headers）
+const customHeaderRows = ref<Array<{ name: string; value: string }>>([])
+const addCustomHeaderRow = () => {
+  customHeaderRows.value.push({ name: '', value: '' })
+}
+const removeCustomHeaderRow = (idx: number) => {
+  customHeaderRows.value.splice(idx, 1)
+}
+const buildCustomHeadersObject = (): Record<string, string> | undefined => {
+  const result: Record<string, string> = {}
+  for (const row of customHeaderRows.value) {
+    const name = row.name.trim()
+    if (!name) continue
+    result[name] = row.value
+  }
+  return Object.keys(result).length > 0 ? result : undefined
+}
+const hydrateCustomHeaderRows = (extra: Record<string, unknown> | null | undefined) => {
+  customHeaderRows.value = []
+  const raw = extra && (extra.custom_headers as Record<string, unknown> | undefined)
+  if (raw && typeof raw === 'object') {
+    for (const [name, value] of Object.entries(raw)) {
+      customHeaderRows.value.push({ name, value: typeof value === 'string' ? value : String(value) })
+    }
+  }
+}
 
 // OpenAI 自动透传开关（OAuth/API Key）
 const openaiPassthroughEnabled = ref(false)
@@ -3456,6 +3526,9 @@ function loadQuotaControlSettings(account: Account) {
   customBaseUrlEnabled.value = false
   customBaseUrl.value = ''
 
+  // 自定义请求头适用于所有平台，需在下方平台早退之前回填
+  hydrateCustomHeaderRows(account.extra as Record<string, unknown> | null | undefined)
+
   // Remaining quota control settings only apply to Anthropic accounts
   if (account.platform !== 'anthropic') {
     return
@@ -4204,6 +4277,28 @@ const handleSubmit = async () => {
       // Quota notify config
       writeQuotaNotifyToExtra(newExtra, 'update')
       updatePayload.extra = newExtra
+    }
+
+    // 合并账号级自定义请求头到 extra.custom_headers（覆盖所有平台分支）。
+    // 仅当当前有自定义头或原账号已有该字段（需要清除）时才强制下发 extra，避免无谓改动。
+    {
+      const customHeaders = buildCustomHeadersObject()
+      const hadCustomHeaders = !!(
+        props.account.extra && (props.account.extra as Record<string, unknown>).custom_headers
+      )
+      if (customHeaders || hadCustomHeaders) {
+        const mergedExtra: Record<string, unknown> = {
+          ...((updatePayload.extra as Record<string, unknown> | undefined) ||
+            (props.account.extra as Record<string, unknown> | undefined) ||
+            {})
+        }
+        if (customHeaders) {
+          mergedExtra.custom_headers = customHeaders
+        } else {
+          delete mergedExtra.custom_headers
+        }
+        updatePayload.extra = mergedExtra
+      }
     }
 
     const canContinue = await ensureAntigravityMixedChannelConfirmed(async () => {

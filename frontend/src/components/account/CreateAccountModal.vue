@@ -2465,9 +2465,53 @@
       <div>
         <div class="mb-1 flex items-center gap-2">
           <label class="input-label mb-0">{{ t('admin.accounts.proxy') }}</label>
-          <ProxyAdBanner />
         </div>
         <ProxySelector v-model="form.proxy_id" :proxies="proxies" />
+      </div>
+
+      <!-- Custom Request Headers -->
+      <div>
+        <div class="mb-1">
+          <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.customHeaders.label') }}</label>
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {{ t('admin.accounts.quotaControl.customHeaders.hint') }}
+          </p>
+        </div>
+        <div class="space-y-2">
+          <div v-for="(row, idx) in customHeaderRows" :key="idx" class="flex items-center gap-2">
+            <input
+              v-model="row.name"
+              type="text"
+              class="input flex-1"
+              :placeholder="t('admin.accounts.quotaControl.customHeaders.namePlaceholder')"
+            />
+            <input
+              v-model="row.value"
+              type="text"
+              class="input flex-1"
+              :placeholder="t('admin.accounts.quotaControl.customHeaders.valuePlaceholder')"
+            />
+            <button
+              type="button"
+              class="flex-shrink-0 text-gray-400 hover:text-red-500"
+              @click="removeCustomHeaderRow(idx)"
+            >
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="mt-2 text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400"
+          @click="addCustomHeaderRow"
+        >
+          + {{ t('admin.accounts.quotaControl.customHeaders.add') }}
+        </button>
+        <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
+          {{ t('admin.accounts.quotaControl.customHeaders.protectedHint') }}
+        </p>
       </div>
 
       <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -3234,7 +3278,6 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import ProxySelector from '@/components/common/ProxySelector.vue'
-import ProxyAdBanner from '@/components/common/ProxyAdBanner.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
@@ -3578,6 +3621,24 @@ const cacheTTLOverrideEnabled = ref(false)
 const cacheTTLOverrideTarget = ref<string>('5m')
 const customBaseUrlEnabled = ref(false)
 const customBaseUrl = ref('')
+
+// 账号级自定义上游请求头（存入 account.extra.custom_headers）
+const customHeaderRows = ref<Array<{ name: string; value: string }>>([])
+const addCustomHeaderRow = () => {
+  customHeaderRows.value.push({ name: '', value: '' })
+}
+const removeCustomHeaderRow = (idx: number) => {
+  customHeaderRows.value.splice(idx, 1)
+}
+const buildCustomHeadersObject = (): Record<string, string> | undefined => {
+  const result: Record<string, string> = {}
+  for (const row of customHeaderRows.value) {
+    const name = row.name.trim()
+    if (!name) continue
+    result[name] = row.value
+  }
+  return Object.keys(result).length > 0 ? result : undefined
+}
 
 // Gemini tier selection (used as fallback when auto-detection is unavailable/fails)
 const geminiTierGoogleOne = ref<'google_one_free' | 'google_ai_pro' | 'google_ai_ultra'>('google_one_free')
@@ -4269,6 +4330,7 @@ const resetForm = () => {
   cacheTTLOverrideTarget.value = '5m'
   customBaseUrlEnabled.value = false
   customBaseUrl.value = ''
+  customHeaderRows.value = []
   allowOverages.value = false
   antigravityAccountType.value = 'oauth'
   upstreamBaseUrl.value = ''
@@ -4376,6 +4438,14 @@ const buildAnthropicExtra = (base?: Record<string, unknown>): Record<string, unk
 
 // Helper function to create account with mixed channel warning handling
 const doCreateAccount = async (payload: CreateAccountRequest) => {
+  // 注入账号级自定义请求头到 extra.custom_headers（覆盖所有平台的提交路径）
+  const customHeaders = buildCustomHeadersObject()
+  if (customHeaders) {
+    payload.extra = {
+      ...((payload.extra as Record<string, unknown> | undefined) || {}),
+      custom_headers: customHeaders
+    }
+  }
   const canContinue = await ensureAntigravityMixedChannelConfirmed(async () => {
     await submitCreateAccount(payload)
   })

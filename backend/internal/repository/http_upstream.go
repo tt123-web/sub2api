@@ -164,6 +164,7 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 	if err := s.validateRequestHost(req); err != nil {
 		return nil, err
 	}
+	s.applyCustomHeaders(req)
 	profile := service.HTTPUpstreamProfileDefault
 	if req != nil {
 		profile = service.HTTPUpstreamProfileFromContext(req.Context())
@@ -225,6 +226,7 @@ func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, acco
 	if err := s.validateRequestHost(req); err != nil {
 		return nil, err
 	}
+	s.applyCustomHeaders(req)
 
 	entry, err := s.acquireClientWithTLS(proxyURL, accountID, accountConcurrency, profile, upstreamProfile)
 	if err != nil {
@@ -371,6 +373,56 @@ func (s *httpUpstreamService) validateRequestHost(req *http.Request) error {
 		return err
 	}
 	return nil
+}
+
+// protectedCustomHeaders 为避免误伤鉴权/连接语义而禁止被自定义头覆盖的 header（小写）。
+var protectedCustomHeaders = map[string]struct{}{
+	"host":           {},
+	"authorization":  {},
+	"x-api-key":      {},
+	"content-length": {},
+}
+
+// applyCustomHeaders 在发起上游请求前注入自定义请求头。
+// 优先级：请求构建时的默认头 < 全局（config）< 账号级（context）。
+// 值为空串表示删除该 header（允许账号级移除某个全局 header）。
+// 受保护 header 一律跳过，防止误伤鉴权。
+func (s *httpUpstreamService) applyCustomHeaders(req *http.Request) {
+	if req == nil {
+		return
+	}
+	var global map[string]string
+	if s != nil && s.cfg != nil {
+		global = s.cfg.Gateway.UpstreamCustomHeaders
+	}
+	perAccount := service.UpstreamCustomHeadersFromContext(req.Context())
+	if len(global) == 0 && len(perAccount) == 0 {
+		return
+	}
+
+	// 合并：全局打底，账号级覆盖。
+	merged := make(map[string]string, len(global)+len(perAccount))
+	for k, v := range global {
+		merged[k] = v
+	}
+	for k, v := range perAccount {
+		merged[k] = v
+	}
+
+	for name, value := range merged {
+		canonical := strings.TrimSpace(name)
+		if canonical == "" {
+			continue
+		}
+		if _, protected := protectedCustomHeaders[strings.ToLower(canonical)]; protected {
+			continue
+		}
+		if value == "" {
+			req.Header.Del(canonical)
+			continue
+		}
+		req.Header.Set(canonical, value)
+	}
 }
 
 func (s *httpUpstreamService) redirectChecker(req *http.Request, via []*http.Request) error {

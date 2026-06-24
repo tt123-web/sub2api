@@ -744,6 +744,11 @@ type GatewayConfig struct {
 	// 超过此时间未使用的客户端会被标记为可回收
 	// 建议值：根据用户访问频率设置，一般 10-30 分钟
 	ClientIdleTTLSeconds int `mapstructure:"client_idle_ttl_seconds"`
+	// UpstreamCustomHeaders: 全局上游自定义请求头（header 名 -> 值）
+	// 在转发到所有上游请求时统一注入，可被账号级 extra.custom_headers 覆盖。
+	// 典型用途：上游启用了 IP 白名单/转发头校验时注入固定的 X-Forwarded-For。
+	// 值为空串时表示删除该 header。
+	UpstreamCustomHeaders map[string]string `mapstructure:"upstream_custom_headers"`
 	// ConcurrencySlotTTLMinutes: 并发槽位过期时间（分钟）
 	// 应大于最长 LLM 请求时间，防止请求完成前槽位过期
 	ConcurrencySlotTTLMinutes int `mapstructure:"concurrency_slot_ttl_minutes"`

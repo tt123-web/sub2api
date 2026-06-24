@@ -762,6 +762,9 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 		return nil, fmt.Errorf("unsupported account type: %s", account.Type)
 	}
 
+	// 注入账号级上游自定义请求头（账号在本次处理内固定，循环各次重试复用）。
+	ctx = WithUpstreamCustomHeaders(ctx, account.GetCustomHeaders())
+
 	var resp *http.Response
 	signatureRetryStage := 0
 	for attempt := 1; attempt <= geminiMaxRetries; attempt++ {
@@ -1286,6 +1289,9 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 	default:
 		return nil, s.writeGoogleError(c, http.StatusBadGateway, "Unsupported account type: "+account.Type)
 	}
+
+	// 注入账号级上游自定义请求头（账号在本次处理内固定，循环各次重试复用）。
+	ctx = WithUpstreamCustomHeaders(ctx, account.GetCustomHeaders())
 
 	var resp *http.Response
 	for attempt := 1; attempt <= geminiMaxRetries; attempt++ {

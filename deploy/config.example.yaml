@@ -361,6 +361,13 @@ gateway:
   # client_idle_ttl_seconds: Client idle reclaim threshold (seconds), reclaimed when idle and no active requests
   # client_idle_ttl_seconds: 客户端空闲回收阈值（秒），超时且无活跃请求时回收
   client_idle_ttl_seconds: 900
+  # upstream_custom_headers: Global custom headers injected into every upstream request.
+  #   Can be overridden per-account via extra.custom_headers. Empty value deletes the header.
+  #   Useful when upstream enforces an IP allowlist / forwarded-header check.
+  # upstream_custom_headers: 全局上游自定义请求头，转发到所有上游时注入；
+  #   可被账号级 extra.custom_headers 覆盖；值为空串表示删除该 header。
+  # upstream_custom_headers:
+  #   X-Forwarded-For: "1.2.3.4"
   # Concurrency slot expiration time (minutes)
   # 并发槽位过期时间（分钟）
   concurrency_slot_ttl_minutes: 30
