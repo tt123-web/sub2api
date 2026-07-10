@@ -2,7 +2,9 @@ package repository
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -89,5 +91,38 @@ func TestApplyCustomHeaders_NoConfigNoContext(t *testing.T) {
 	s.applyCustomHeaders(req)
 	if len(req.Header) != 0 {
 		t.Fatalf("expected no headers, got %v", req.Header)
+	}
+}
+
+func TestHTTPUpstreamDo_SendsPerAccountCustomHeaders(t *testing.T) {
+	got := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- r.Header.Get("X-Forwarded-For")
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer server.Close()
+
+	s := NewHTTPUpstream(&config.Config{})
+	req, err := http.NewRequest(http.MethodPost, server.URL, nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	req = req.WithContext(service.WithUpstreamCustomHeaders(req.Context(), map[string]string{
+		"X-Forwarded-For": "13.115.232.238",
+	}))
+
+	resp, err := s.Do(req, "", 123, 1)
+	if err != nil {
+		t.Fatalf("upstream do: %v", err)
+	}
+	defer resp.Body.Close()
+
+	select {
+	case value := <-got:
+		if value != "13.115.232.238" {
+			t.Fatalf("upstream did not receive per-account custom header, got %q", value)
+		}
+	case <-time.After(time.Second):
+		t.Fatalf("upstream did not receive request")
 	}
 }

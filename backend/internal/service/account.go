@@ -775,21 +775,31 @@ func (a *Account) GetCustomHeaders() map[string]string {
 	if a == nil || a.Extra == nil {
 		return nil
 	}
-	raw, ok := a.Extra["custom_headers"].(map[string]any)
-	if !ok || len(raw) == 0 {
+	rawAny, ok := a.Extra["custom_headers"]
+	if !ok || rawAny == nil {
 		return nil
 	}
-	result := make(map[string]string, len(raw))
-	for k, v := range raw {
-		name := strings.TrimSpace(k)
-		if !isValidHeaderName(name) {
-			continue
+	result := make(map[string]string)
+	switch raw := rawAny.(type) {
+	case map[string]string:
+		for k, v := range raw {
+			name := strings.TrimSpace(k)
+			if !isValidHeaderName(name) || !isValidHeaderValue(v) {
+				continue
+			}
+			result[name] = v
 		}
-		s, ok := v.(string)
-		if !ok || !isValidHeaderValue(s) {
-			continue
+	case map[string]any:
+		for k, v := range raw {
+			name := strings.TrimSpace(k)
+			s, ok := v.(string)
+			if !ok || !isValidHeaderName(name) || !isValidHeaderValue(s) {
+				continue
+			}
+			result[name] = s
 		}
-		result[name] = s
+	default:
+		return nil
 	}
 	if len(result) == 0 {
 		return nil
@@ -807,8 +817,8 @@ func ValidateCustomHeaders(extra map[string]any) error {
 	if !ok || rawAny == nil {
 		return nil
 	}
-	raw, ok := rawAny.(map[string]any)
-	if !ok {
+	raw := customHeadersMap(rawAny)
+	if raw == nil {
 		return errors.New("custom_headers must be an object of header name to string value")
 	}
 	for k, v := range raw {
@@ -819,15 +829,30 @@ func ValidateCustomHeaders(extra map[string]any) error {
 		if !isValidHeaderName(name) {
 			return errors.New("custom_headers contains an invalid header name: " + k)
 		}
-		s, ok := v.(string)
-		if !ok {
-			return errors.New("custom_headers value must be a string for header: " + name)
-		}
-		if !isValidHeaderValue(s) {
+		if !isValidHeaderValue(v) {
 			return errors.New("custom_headers value contains illegal characters for header: " + name)
 		}
 	}
 	return nil
+}
+
+func customHeadersMap(raw any) map[string]string {
+	switch headers := raw.(type) {
+	case map[string]string:
+		return headers
+	case map[string]any:
+		out := make(map[string]string, len(headers))
+		for k, v := range headers {
+			s, ok := v.(string)
+			if !ok {
+				return nil
+			}
+			out[k] = s
+		}
+		return out
+	default:
+		return nil
+	}
 }
 
 // isValidHeaderName 判断是否为合法的 HTTP header 字段名（RFC 7230 token）。

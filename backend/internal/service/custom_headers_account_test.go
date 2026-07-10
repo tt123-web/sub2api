@@ -42,6 +42,17 @@ func TestAccountGetCustomHeaders_Empty(t *testing.T) {
 	}
 }
 
+func TestAccountGetCustomHeaders_StringMap(t *testing.T) {
+	a := &Account{Extra: map[string]any{
+		"custom_headers": map[string]string{"X-Forwarded-For": "13.115.232.238"},
+	}}
+
+	got := a.GetCustomHeaders()
+	if got["X-Forwarded-For"] != "13.115.232.238" {
+		t.Fatalf("map[string]string custom_headers not parsed: %v", got)
+	}
+}
+
 func TestValidateCustomHeaders(t *testing.T) {
 	if err := ValidateCustomHeaders(nil); err != nil {
 		t.Fatalf("nil extra should be valid: %v", err)
@@ -49,6 +60,10 @@ func TestValidateCustomHeaders(t *testing.T) {
 	ok := map[string]any{"custom_headers": map[string]any{"X-Forwarded-For": "13.115.232.238"}}
 	if err := ValidateCustomHeaders(ok); err != nil {
 		t.Fatalf("valid headers rejected: %v", err)
+	}
+	okStringMap := map[string]any{"custom_headers": map[string]string{"X-Forwarded-For": "13.115.232.238"}}
+	if err := ValidateCustomHeaders(okStringMap); err != nil {
+		t.Fatalf("valid string-map headers rejected: %v", err)
 	}
 	badType := map[string]any{"custom_headers": []any{"x"}}
 	if err := ValidateCustomHeaders(badType); err == nil {

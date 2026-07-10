@@ -178,6 +178,9 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 	if err != nil {
 		return s.sendErrorAndEnd(c, "Account not found")
 	}
+	if headers := account.GetCustomHeaders(); len(headers) > 0 {
+		c.Request = c.Request.WithContext(WithUpstreamCustomHeaders(ctx, headers))
+	}
 
 	// Route to platform-specific test method
 	if account.IsOpenAI() {
