@@ -59,6 +59,9 @@ func RegisterAdminRoutes(
 		// 优惠码管理
 		registerPromoCodeRoutes(admin, h)
 
+		// Panda Relay 设备密钥管理
+		registerPandaLicenseRoutes(admin, h)
+
 		// 系统设置
 		registerSettingsRoutes(admin, h)
 
@@ -451,6 +454,20 @@ func registerPromoCodeRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		promoCodes.PUT("/:id", h.Admin.Promo.Update)
 		promoCodes.DELETE("/:id", h.Admin.Promo.Delete)
 		promoCodes.GET("/:id/usages", h.Admin.Promo.GetUsages)
+	}
+}
+
+func registerPandaLicenseRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	licenses := admin.Group("/panda-licenses")
+	{
+		licenses.GET("", h.Admin.PandaLicense.List)
+		licenses.GET("/:id/audits", h.Admin.PandaLicense.Audits)
+		licenses.POST("/:id/approve", h.Admin.PandaLicense.Approve)
+		licenses.POST("/:id/unapprove", h.Admin.PandaLicense.Unapprove)
+		licenses.POST("/:id/disable", h.Admin.PandaLicense.Disable)
+		licenses.POST("/:id/enable", h.Admin.PandaLicense.Enable)
+		licenses.POST("/:id/reset-usage", h.Admin.PandaLicense.ResetUsage)
+		licenses.POST("/:id/reissue", h.Admin.PandaLicense.Reissue)
 	}
 }
 

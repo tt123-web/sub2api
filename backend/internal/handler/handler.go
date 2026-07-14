@@ -37,6 +37,7 @@ type AdminHandlers struct {
 	ContentModeration      *admin.ContentModerationHandler
 	Payment                *admin.PaymentHandler
 	Affiliate              *admin.AffiliateHandler
+	PandaLicense           *admin.PandaLicenseHandler
 	Compliance             *admin.ComplianceHandler
 }
 
@@ -59,6 +60,7 @@ type Handlers struct {
 	PaymentWebhook   *PaymentWebhookHandler
 	AvailableChannel *AvailableChannelHandler
 	BatchImage       *BatchImageHandler
+	PandaLicense     *PandaLicenseHandler
 }
 
 // BuildInfo contains build-time information

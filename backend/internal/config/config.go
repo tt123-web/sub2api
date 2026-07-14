@@ -94,6 +94,14 @@ type Config struct {
 	Update                  UpdateConfig                  `mapstructure:"update"`
 	Idempotency             IdempotencyConfig             `mapstructure:"idempotency"`
 	BatchImage              BatchImageConfig              `mapstructure:"batch_image"`
+	PandaLicense            PandaLicenseConfig            `mapstructure:"panda_license"`
+}
+
+type PandaLicenseConfig struct {
+	ServiceToken       string `mapstructure:"service_token"`
+	TrialSecondsPerDay int    `mapstructure:"trial_seconds_per_day"`
+	TrialDelaySeconds  int    `mapstructure:"trial_delay_seconds"`
+	OnlineTTLSeconds   int    `mapstructure:"online_ttl_seconds"`
 }
 
 type LogConfig struct {
@@ -1490,6 +1498,7 @@ func load(allowMissingJWTSecret bool) (*Config, error) {
 	}
 	cfg.Server.FrontendURL = strings.TrimSpace(cfg.Server.FrontendURL)
 	cfg.JWT.Secret = strings.TrimSpace(cfg.JWT.Secret)
+	cfg.PandaLicense.ServiceToken = strings.TrimSpace(cfg.PandaLicense.ServiceToken)
 	cfg.LinuxDo.ClientID = strings.TrimSpace(cfg.LinuxDo.ClientID)
 	cfg.LinuxDo.ClientSecret = strings.TrimSpace(cfg.LinuxDo.ClientSecret)
 	cfg.LinuxDo.AuthorizeURL = strings.TrimSpace(cfg.LinuxDo.AuthorizeURL)
@@ -1858,6 +1867,13 @@ func setDefaults() {
 
 	// TOTP
 	viper.SetDefault("totp.encryption_key", "")
+
+	// Panda Relay device licenses. The internal API stays disabled until a
+	// service token is configured.
+	viper.SetDefault("panda_license.service_token", "")
+	viper.SetDefault("panda_license.trial_seconds_per_day", 300)
+	viper.SetDefault("panda_license.trial_delay_seconds", 60)
+	viper.SetDefault("panda_license.online_ttl_seconds", 15)
 
 	// Default
 	// Admin credentials are created via the setup flow (web wizard / CLI / AUTO_SETUP).

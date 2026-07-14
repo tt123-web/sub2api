@@ -503,6 +503,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/panda-licenses',
+    name: 'AdminPandaLicenses',
+    component: () => import('@/views/admin/PandaLicensesView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Device Licenses',
+      titleKey: 'admin.pandaLicenses.title',
+      descriptionKey: 'admin.pandaLicenses.description'
+    }
+  },
+  {
     path: '/admin/announcements',
     name: 'AdminAnnouncements',
     component: () => import('@/views/admin/AnnouncementsView.vue'),
