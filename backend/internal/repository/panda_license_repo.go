@@ -388,7 +388,10 @@ func (r *pandaLicenseRepository) SetVerified(ctx context.Context, licenseID stri
 		row := tx.QueryRowContext(ctx, `
 			UPDATE panda_licenses
 			SET verified = $2,
-				verified_at = CASE WHEN $2 THEN $3 ELSE NULL END,
+				verified_at = CASE
+					WHEN $2 THEN $3::timestamptz
+					ELSE NULL::timestamptz
+				END,
 				updated_at = $3
 			WHERE license_id = $1
 			RETURNING `+pandaLicenseColumns, licenseID, verified, now)
