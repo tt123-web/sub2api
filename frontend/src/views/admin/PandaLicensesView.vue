@@ -253,6 +253,8 @@
           :columns="logColumns"
           :data="logs"
           :loading="logsLoading"
+          :fixed-layout="true"
+          table-min-width="1280px"
           :server-side-sort="true"
           default-sort-key="reported_at"
           default-sort-order="desc"
@@ -554,14 +556,14 @@ const columns = computed<Column[]>(() => [
 ])
 
 const logColumns = computed<Column[]>(() => [
-  { key: 'reported_at', label: t('admin.pandaLicenses.logTime'), sortable: true },
-  { key: 'level', label: t('admin.pandaLicenses.logLevel'), sortable: true },
-  { key: 'tenant_id', label: t('admin.pandaLicenses.tenant'), sortable: true },
-  { key: 'account_suffix', label: t('admin.pandaLicenses.logAccount') },
-  { key: 'event', label: t('admin.pandaLicenses.logEvent'), sortable: true },
-  { key: 'operation', label: t('admin.pandaLicenses.logOperation') },
-  { key: 'code', label: t('admin.pandaLicenses.logCode') },
-  { key: 'message', label: t('admin.pandaLicenses.logMessage') }
+  { key: 'reported_at', label: t('admin.pandaLicenses.logTime'), sortable: true, width: '170px' },
+  { key: 'level', label: t('admin.pandaLicenses.logLevel'), sortable: true, width: '90px' },
+  { key: 'tenant_id', label: t('admin.pandaLicenses.tenant'), sortable: true, width: '190px' },
+  { key: 'account_suffix', label: t('admin.pandaLicenses.logAccount'), width: '100px' },
+  { key: 'event', label: t('admin.pandaLicenses.logEvent'), sortable: true, width: '150px' },
+  { key: 'operation', label: t('admin.pandaLicenses.logOperation'), width: '120px' },
+  { key: 'code', label: t('admin.pandaLicenses.logCode'), width: '100px' },
+  { key: 'message', label: t('admin.pandaLicenses.logMessage'), width: '360px' }
 ])
 
 const actionTranslation = (prefix: 'confirm' | 'title', name: ActionName) => {

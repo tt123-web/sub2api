@@ -71,7 +71,16 @@
       'is-scrollable': isScrollable
     }"
   >
-    <table class="w-full min-w-max divide-y divide-gray-200 dark:divide-dark-700">
+    <table
+      :class="[
+        'w-full divide-y divide-gray-200 dark:divide-dark-700',
+        fixedLayout ? 'table-fixed' : 'min-w-max'
+      ]"
+      :style="fixedLayout && tableMinWidth ? { minWidth: tableMinWidth } : undefined"
+    >
+      <colgroup v-if="fixedLayout">
+        <col v-for="column in columns" :key="column.key" :style="column.width ? { width: column.width } : undefined" />
+      </colgroup>
       <thead class="table-header bg-gray-50 dark:bg-dark-800">
         <tr>
           <th
@@ -395,6 +404,10 @@ interface Props {
   clickableRows?: boolean
   /** Estimated row height in px for the virtualizer (default 56) */
   estimateRowHeight?: number
+  /** Keep column geometry stable when row content changes. */
+  fixedLayout?: boolean
+  /** Minimum desktop table width used with fixedLayout, for horizontal scrolling. */
+  tableMinWidth?: string
   /** Number of rows to render beyond the visible area (default 5) */
   overscan?: number
 }
@@ -405,6 +418,7 @@ const props = withDefaults(defineProps<Props>(), {
   stickyActionsColumn: true,
   expandableActions: true,
   defaultSortOrder: 'asc',
+  fixedLayout: false,
   serverSideSort: false
 })
 

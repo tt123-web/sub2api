@@ -16,7 +16,7 @@ import (
 
 const (
 	maxPandaRelayLogBatch   = 100
-	pandaRelayLogRetention  = 30 * 24 * time.Hour
+	pandaRelayLogRetention  = 10 * 24 * time.Hour
 	maxPandaRelayLogContext = 4096
 	maxPandaRelayLogMessage = 1000
 )

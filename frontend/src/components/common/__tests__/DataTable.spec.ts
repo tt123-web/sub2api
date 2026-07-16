@@ -62,4 +62,28 @@ describe('DataTable', () => {
     expect(nameHeader.findAll('svg')[0].classes()).toContain('text-gray-300')
     expect(nameHeader.findAll('svg')[1].classes()).toContain('text-primary-600')
   })
+
+  it('keeps configured column widths stable in fixed layout mode', () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [
+          { key: 'time', label: 'Time', width: '170px' },
+          { key: 'message', label: 'Message', width: '360px' }
+        ],
+        data: [{ id: 1, time: '10:00', message: 'short' }],
+        fixedLayout: true,
+        tableMinWidth: '1280px'
+      }
+    })
+
+    const table = wrapper.get('table')
+    expect(table.classes()).toContain('table-fixed')
+    expect(table.classes()).not.toContain('min-w-max')
+    expect(table.attributes('style')).toContain('min-width: 1280px')
+
+    const columns = wrapper.findAll('col')
+    expect(columns).toHaveLength(2)
+    expect(columns[0].attributes('style')).toContain('width: 170px')
+    expect(columns[1].attributes('style')).toContain('width: 360px')
+  })
 })
