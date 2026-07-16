@@ -26,7 +26,7 @@ var (
 		"PANDA_RELAY_LOGS_INVALID", "日志数据无效",
 	)
 	pandaBearerPattern      = regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+`)
-	pandaSecretPattern      = regexp.MustCompile(`(?i)((?:token|authorization|license[_-]?key|secret|password|cookie|device[_-]?id)\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)`)
+	pandaSecretPattern      = regexp.MustCompile(`(?i)((?:["']?(?:token|authorization|license[_-]?key|secret|password|cookie|device[_-]?id)["']?)\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)`)
 	pandaJWTTextPattern     = regexp.MustCompile(`eyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{8,}`)
 	pandaPlainKeyPattern    = regexp.MustCompile(`(?i)PR-[A-F0-9]{12}-[A-Za-z0-9_-]{16,}`)
 	pandaLongNumericPattern = regexp.MustCompile(`[0-9]{8,18}`)

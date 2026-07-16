@@ -17,7 +17,7 @@ func TestNormalizePandaRelayLogRedactsSensitiveData(t *testing.T) {
 		TenantID:      "tenant-test",
 		AccountSuffix: "043887",
 		Operation:     "settled",
-		Message:       "跟单账号 15520006345 刷新失败 token=secret-value code=0403001",
+		Message:       `跟单账号 15520006345 刷新失败 token=secret-value payload={"authorization":"json-secret"} code=0403001`,
 		Context: map[string]any{
 			"attempt":     float64(2),
 			"device_id":   strings.Repeat("d", 64),
@@ -41,6 +41,9 @@ func TestNormalizePandaRelayLogRedactsSensitiveData(t *testing.T) {
 	}
 	if strings.Contains(item.Message, "secret-value") {
 		t.Fatalf("message was not redacted: %q", item.Message)
+	}
+	if strings.Contains(item.Message, "json-secret") {
+		t.Fatalf("json credential was not redacted: %q", item.Message)
 	}
 	if strings.Contains(item.Message, "15520006345") {
 		t.Fatalf("long account id was not redacted: %q", item.Message)
