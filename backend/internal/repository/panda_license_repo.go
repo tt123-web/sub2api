@@ -18,7 +18,7 @@ import (
 const pandaLicenseColumns = `
 	id, license_id, tenant_id, device_id, key_hash, key_version,
 	verified, disabled, usage_date, used_seconds, created_at,
-	verified_at, key_rotated_at, last_seen_at, updated_at`
+	verified_at, key_rotated_at, last_seen_at, updated_at, note`
 
 type pandaLicenseRepository struct {
 	db *sql.DB
@@ -52,6 +52,7 @@ func scanPandaLicense(scanner pandaRowScanner) (*service.PandaLicense, error) {
 		&item.KeyRotatedAt,
 		&lastSeenAt,
 		&item.UpdatedAt,
+		&item.Note,
 	)
 	if err != nil {
 		return nil, err
@@ -414,6 +415,17 @@ func (r *pandaLicenseRepository) SetDisabled(ctx context.Context, licenseID stri
 	})
 }
 
+func (r *pandaLicenseRepository) SetNote(ctx context.Context, licenseID, note string, actorUserID int64, now time.Time) (*service.PandaLicense, error) {
+	return r.adminUpdate(ctx, licenseID, actorUserID, "update_note", now, func(tx *sql.Tx) (*service.PandaLicense, error) {
+		row := tx.QueryRowContext(ctx, `
+			UPDATE panda_licenses
+			SET note = $2, updated_at = $3
+			WHERE license_id = $1
+			RETURNING `+pandaLicenseColumns, licenseID, note, now)
+		return scanPandaLicense(row)
+	})
+}
+
 func (r *pandaLicenseRepository) ResetUsage(ctx context.Context, licenseID string, actorUserID int64, today, now time.Time) (*service.PandaLicense, error) {
 	return r.adminUpdate(ctx, licenseID, actorUserID, "reset_usage", now, func(tx *sql.Tx) (*service.PandaLicense, error) {
 		row := tx.QueryRowContext(ctx, `
@@ -580,7 +592,7 @@ func buildPandaLicenseWhere(filter service.PandaLicenseListFilter) (string, []an
 		args = append(args, "%"+search+"%")
 		index := len(args)
 		clauses = append(clauses, fmt.Sprintf(
-			`(license_id ILIKE $%d OR tenant_id ILIKE $%d OR device_id ILIKE $%d)`, index, index, index,
+			`(license_id ILIKE $%d OR tenant_id ILIKE $%d OR device_id ILIKE $%d OR note ILIKE $%d)`, index, index, index, index,
 		))
 	}
 	switch filter.Authorization {

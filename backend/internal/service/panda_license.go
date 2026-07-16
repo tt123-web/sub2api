@@ -69,6 +69,7 @@ type PandaLicense struct {
 	KeyRotatedAt time.Time
 	LastSeenAt   *time.Time
 	UpdatedAt    time.Time
+	Note         string
 }
 
 type PandaLicenseAudit struct {
@@ -98,6 +99,7 @@ type PandaLicenseStatus struct {
 	KeyRotatedAt     time.Time  `json:"key_rotated_at"`
 	LastSeenAt       *time.Time `json:"last_seen_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
+	Note             string     `json:"note"`
 }
 
 type PandaLicenseIssue struct {
@@ -154,9 +156,12 @@ type PandaLicenseRepository interface {
 	ListAudits(ctx context.Context, licenseID string, params pagination.PaginationParams) ([]PandaLicenseAudit, *pagination.PaginationResult, error)
 	SetVerified(ctx context.Context, licenseID string, verified bool, actorUserID int64, now time.Time) (*PandaLicense, error)
 	SetDisabled(ctx context.Context, licenseID string, disabled bool, actorUserID int64, now time.Time) (*PandaLicense, error)
+	SetNote(ctx context.Context, licenseID, note string, actorUserID int64, now time.Time) (*PandaLicense, error)
 	ResetUsage(ctx context.Context, licenseID string, actorUserID int64, today, now time.Time) (*PandaLicense, error)
 	Reissue(ctx context.Context, licenseID, keyHash string, actorUserID int64, now time.Time) (*PandaLicense, error)
 	Import(ctx context.Context, records []PandaLicenseImportRecord, source string, now time.Time) (PandaLicenseImportResult, error)
+	IngestLogs(ctx context.Context, items []PandaRelayLog, retentionBefore time.Time) (int, error)
+	ListLogs(ctx context.Context, params pagination.PaginationParams, filter PandaRelayLogFilter) ([]PandaRelayLog, *pagination.PaginationResult, error)
 }
 
 type PandaLicenseService struct {
@@ -320,6 +325,20 @@ func (s *PandaLicenseService) SetDisabled(ctx context.Context, licenseID string,
 	return &status, nil
 }
 
+func (s *PandaLicenseService) SetNote(ctx context.Context, licenseID, note string, actorUserID int64) (*PandaLicenseStatus, error) {
+	now := timezone.Now()
+	noteRunes := []rune(strings.TrimSpace(note))
+	if len(noteRunes) > 200 {
+		noteRunes = noteRunes[:200]
+	}
+	item, err := s.repo.SetNote(ctx, normalizePandaLicenseID(licenseID), string(noteRunes), actorUserID, now)
+	if err != nil {
+		return nil, err
+	}
+	status := s.status(item, now)
+	return &status, nil
+}
+
 func (s *PandaLicenseService) ResetUsage(ctx context.Context, licenseID string, actorUserID int64) (*PandaLicenseStatus, error) {
 	now := timezone.Now()
 	item, err := s.repo.ResetUsage(ctx, normalizePandaLicenseID(licenseID), actorUserID, timezone.Today(), now)
@@ -388,6 +407,7 @@ func (s *PandaLicenseService) status(item *PandaLicense, now time.Time) PandaLic
 		KeyRotatedAt:     item.KeyRotatedAt,
 		LastSeenAt:       item.LastSeenAt,
 		UpdatedAt:        item.UpdatedAt,
+		Note:             item.Note,
 	}
 }
 

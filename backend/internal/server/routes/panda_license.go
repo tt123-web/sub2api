@@ -15,5 +15,6 @@ func RegisterPandaLicenseInternalRoutes(v1 *gin.RouterGroup, h *handler.PandaLic
 		licenses.POST("/consume", h.Consume)
 		licenses.GET("/list", h.List)
 		licenses.POST("/import", h.Import)
+		licenses.POST("/logs", h.ReportLogs)
 	}
 }

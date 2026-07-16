@@ -57,6 +57,23 @@ func (h *PandaLicenseHandler) Enable(c *gin.Context) {
 	h.setDisabled(c, false)
 }
 
+type pandaLicenseNoteRequest struct {
+	Note string `json:"note"`
+}
+
+func (h *PandaLicenseHandler) SetNote(c *gin.Context) {
+	var req pandaLicenseNoteRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "备注无效")
+		return
+	}
+	result, err := h.service.SetNote(c.Request.Context(), c.Param("id"), req.Note, pandaAdminActorID(c))
+	if response.ErrorFrom(c, err) {
+		return
+	}
+	response.Success(c, result)
+}
+
 func (h *PandaLicenseHandler) ResetUsage(c *gin.Context) {
 	result, err := h.service.ResetUsage(c.Request.Context(), c.Param("id"), pandaAdminActorID(c))
 	if response.ErrorFrom(c, err) {

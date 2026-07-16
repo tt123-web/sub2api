@@ -19,6 +19,7 @@ export interface PandaLicense {
   key_rotated_at: string
   last_seen_at: string | null
   updated_at: string
+  note: string
 }
 
 export interface PandaLicenseAudit {
@@ -28,6 +29,22 @@ export interface PandaLicenseAudit {
   action: string
   details: Record<string, unknown>
   created_at: string
+}
+
+export interface PandaRelayLog {
+  id: number
+  event_id: string
+  reported_at: string
+  received_at: string
+  level: 'debug' | 'info' | 'warning' | 'error' | 'critical'
+  event: string
+  license_id: string
+  tenant_id: string
+  account_suffix: string
+  operation: string
+  code: string
+  message: string
+  context: Record<string, unknown>
 }
 
 export interface PandaLicenseIssue {
@@ -40,6 +57,17 @@ export interface PandaLicenseFilters {
   authorization?: string
   state?: string
   presence?: string
+  sort_by?: string
+  sort_order?: 'asc' | 'desc'
+}
+
+export interface PandaRelayLogFilters {
+  search?: string
+  level?: string
+  tenant_id?: string
+  event?: string
+  from?: string
+  to?: string
   sort_by?: string
   sort_order?: 'asc' | 'desc'
 }
@@ -57,6 +85,22 @@ export async function list(
   return data
 }
 
+export async function logs(
+  page = 1,
+  pageSize = 20,
+  filters: PandaRelayLogFilters = {},
+  options?: { signal?: AbortSignal }
+): Promise<BasePaginationResponse<PandaRelayLog>> {
+  const { data } = await apiClient.get<BasePaginationResponse<PandaRelayLog>>(
+    '/admin/panda-licenses/logs',
+    {
+      params: { page, page_size: pageSize, ...filters },
+      signal: options?.signal
+    }
+  )
+  return data
+}
+
 async function action(id: string, name: string): Promise<PandaLicense> {
   const { data } = await apiClient.post<PandaLicense>(
     `/admin/panda-licenses/${encodeURIComponent(id)}/${name}`
@@ -69,6 +113,14 @@ export const unapprove = (id: string) => action(id, 'unapprove')
 export const disable = (id: string) => action(id, 'disable')
 export const enable = (id: string) => action(id, 'enable')
 export const resetUsage = (id: string) => action(id, 'reset-usage')
+
+export async function updateNote(id: string, note: string): Promise<PandaLicense> {
+  const { data } = await apiClient.put<PandaLicense>(
+    `/admin/panda-licenses/${encodeURIComponent(id)}/note`,
+    { note }
+  )
+  return data
+}
 
 export async function reissue(id: string): Promise<PandaLicenseIssue> {
   const { data } = await apiClient.post<PandaLicenseIssue>(
@@ -91,11 +143,13 @@ export async function audits(
 
 export default {
   list,
+  logs,
   approve,
   unapprove,
   disable,
   enable,
   resetUsage,
+  updateNote,
   reissue,
   audits
 }

@@ -461,12 +461,14 @@ func registerPandaLicenseRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	licenses := admin.Group("/panda-licenses")
 	{
 		licenses.GET("", h.Admin.PandaLicense.List)
+		licenses.GET("/logs", h.Admin.PandaLicense.Logs)
 		licenses.GET("/:id/audits", h.Admin.PandaLicense.Audits)
 		licenses.POST("/:id/approve", h.Admin.PandaLicense.Approve)
 		licenses.POST("/:id/unapprove", h.Admin.PandaLicense.Unapprove)
 		licenses.POST("/:id/disable", h.Admin.PandaLicense.Disable)
 		licenses.POST("/:id/enable", h.Admin.PandaLicense.Enable)
 		licenses.POST("/:id/reset-usage", h.Admin.PandaLicense.ResetUsage)
+		licenses.PUT("/:id/note", h.Admin.PandaLicense.SetNote)
 		licenses.POST("/:id/reissue", h.Admin.PandaLicense.Reissue)
 	}
 }

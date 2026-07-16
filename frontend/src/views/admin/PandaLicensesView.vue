@@ -1,8 +1,29 @@
 <template>
   <AppLayout>
     <TablePageLayout>
+      <template #actions>
+        <div class="inline-flex w-fit rounded-md border border-gray-200 bg-white p-1 dark:border-dark-700 dark:bg-dark-800" role="tablist">
+          <button
+            v-for="tab in tabs"
+            :key="tab.value"
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === tab.value"
+            :class="[
+              'rounded px-4 py-2 text-sm font-medium transition-colors',
+              activeTab === tab.value
+                ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+                : 'text-gray-500 hover:text-gray-800 dark:text-dark-300 dark:hover:text-gray-100'
+            ]"
+            @click="switchTab(tab.value)"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+      </template>
+
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
+        <div v-if="activeTab === 'licenses'" class="flex flex-wrap items-center gap-3">
           <div class="min-w-64 flex-1 lg:max-w-sm">
             <SearchInput
               v-model="search"
@@ -38,10 +59,61 @@
             <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
           </button>
         </div>
+
+        <div v-else class="flex flex-wrap items-center gap-3">
+          <div class="min-w-64 flex-1 lg:max-w-sm">
+            <SearchInput
+              v-model="logSearch"
+              :placeholder="t('admin.pandaLicenses.logSearch')"
+              @search="handleLogSearch"
+            />
+          </div>
+          <input
+            v-model="logFilters.tenantId"
+            class="input w-48 font-mono text-sm"
+            :placeholder="t('admin.pandaLicenses.logTenant')"
+            @keyup.enter="handleLogFilter"
+            @change="handleLogFilter"
+          />
+          <Select
+            v-model="logFilters.level"
+            :options="logLevelOptions"
+            class="w-36"
+            @change="handleLogFilter"
+          />
+          <label class="flex items-center gap-2 text-xs text-gray-500 dark:text-dark-300">
+            <span>{{ t('admin.pandaLicenses.logFrom') }}</span>
+            <input
+              v-model="logFilters.from"
+              type="datetime-local"
+              class="input w-48 text-sm"
+              @change="handleLogFilter"
+            />
+          </label>
+          <label class="flex items-center gap-2 text-xs text-gray-500 dark:text-dark-300">
+            <span>{{ t('admin.pandaLicenses.logTo') }}</span>
+            <input
+              v-model="logFilters.to"
+              type="datetime-local"
+              class="input w-48 text-sm"
+              @change="handleLogFilter"
+            />
+          </label>
+          <button
+            type="button"
+            class="btn btn-secondary ml-auto"
+            :title="t('common.refresh')"
+            :disabled="logsLoading"
+            @click="loadLogs()"
+          >
+            <Icon name="refresh" size="md" :class="logsLoading ? 'animate-spin' : ''" />
+          </button>
+        </div>
       </template>
 
       <template #table>
         <DataTable
+          v-if="activeTab === 'licenses'"
           :columns="columns"
           :data="licenses"
           :loading="loading"
@@ -62,6 +134,20 @@
 
           <template #cell-device_suffix="{ value }">
             <span class="font-mono text-xs text-gray-600 dark:text-gray-300">...{{ value }}</span>
+          </template>
+
+          <template #cell-note="{ row }">
+            <button
+              type="button"
+              class="group flex min-w-36 max-w-56 items-center gap-2 text-left"
+              :title="t('admin.pandaLicenses.editNote')"
+              @click="openNote(row)"
+            >
+              <span :class="['min-w-0 flex-1 truncate text-sm', row.note ? 'text-gray-700 dark:text-gray-200' : 'text-gray-400']">
+                {{ row.note || t('admin.pandaLicenses.noNote') }}
+              </span>
+              <Icon name="edit" size="sm" class="shrink-0 text-gray-400 opacity-50 transition-opacity group-hover:opacity-100" />
+            </button>
           </template>
 
           <template #cell-authorization="{ row }">
@@ -161,16 +247,81 @@
             </div>
           </template>
         </DataTable>
+
+        <DataTable
+          v-else
+          :columns="logColumns"
+          :data="logs"
+          :loading="logsLoading"
+          :server-side-sort="true"
+          default-sort-key="reported_at"
+          default-sort-order="desc"
+          @sort="handleLogSort"
+        >
+          <template #cell-reported_at="{ value }">
+            <span class="whitespace-nowrap text-xs text-gray-500 dark:text-dark-300">
+              {{ formatDateTime(value) }}
+            </span>
+          </template>
+          <template #cell-level="{ value }">
+            <span :class="['badge', logLevelClass(value)]">
+              {{ logLevelLabel(value) }}
+            </span>
+          </template>
+          <template #cell-tenant_id="{ row }">
+            <div class="min-w-40">
+              <div class="font-mono text-xs text-gray-700 dark:text-gray-200">
+                {{ row.tenant_id || '-' }}
+              </div>
+              <div v-if="row.license_id" class="mt-1 font-mono text-xs text-gray-400">
+                {{ row.license_id }}
+              </div>
+            </div>
+          </template>
+          <template #cell-account_suffix="{ value }">
+            <span class="whitespace-nowrap font-mono text-xs">
+              {{ value ? `...${value}` : '-' }}
+            </span>
+          </template>
+          <template #cell-event="{ value }">
+            <span class="whitespace-nowrap text-sm">{{ logEventLabel(value) }}</span>
+          </template>
+          <template #cell-operation="{ value }">
+            <span class="whitespace-nowrap text-xs text-gray-500 dark:text-dark-300">
+              {{ value ? logOperationLabel(value) : '-' }}
+            </span>
+          </template>
+          <template #cell-code="{ value }">
+            <code class="whitespace-nowrap font-mono text-xs">{{ value || '-' }}</code>
+          </template>
+          <template #cell-message="{ row }">
+            <div class="min-w-72 max-w-2xl whitespace-normal break-words text-sm">
+              {{ row.message }}
+              <details v-if="hasLogContext(row.context)" class="mt-2 text-xs text-gray-500 dark:text-dark-300">
+                <summary class="cursor-pointer select-none">{{ t('admin.pandaLicenses.logContext') }}</summary>
+                <pre class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-2 font-mono text-xs dark:bg-dark-900">{{ formatLogContext(row.context) }}</pre>
+              </details>
+            </div>
+          </template>
+        </DataTable>
       </template>
 
       <template #pagination>
         <Pagination
-          v-if="pagination.total > 0"
+          v-if="activeTab === 'licenses' && pagination.total > 0"
           :page="pagination.page"
           :page-size="pagination.pageSize"
           :total="pagination.total"
           @update:page="handlePageChange"
           @update:pageSize="handlePageSizeChange"
+        />
+        <Pagination
+          v-else-if="activeTab === 'logs' && logPagination.total > 0"
+          :page="logPagination.page"
+          :page-size="logPagination.pageSize"
+          :total="logPagination.total"
+          @update:page="handleLogPageChange"
+          @update:pageSize="handleLogPageSizeChange"
         />
       </template>
     </TablePageLayout>
@@ -184,6 +335,36 @@
       @confirm="confirmAction"
       @cancel="pendingAction = null"
     />
+
+    <BaseDialog
+      :show="showNoteDialog"
+      :title="t('admin.pandaLicenses.noteTitle', { id: noteLicense?.license_id || '' })"
+      width="normal"
+      @close="closeNote"
+    >
+      <div>
+        <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
+          {{ t('admin.pandaLicenses.note') }}
+        </label>
+        <input
+          v-model="noteValue"
+          maxlength="200"
+          class="input w-full"
+          :placeholder="t('admin.pandaLicenses.notePlaceholder')"
+          @keyup.enter="saveNote"
+        />
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="btn btn-secondary" :disabled="noteSaving" @click="closeNote">
+            {{ t('common.cancel') }}
+          </button>
+          <button type="button" class="btn btn-primary" :disabled="noteSaving" @click="saveNote">
+            {{ t('common.save') }}
+          </button>
+        </div>
+      </template>
+    </BaseDialog>
 
     <BaseDialog
       :show="showReissuedKey"
@@ -277,7 +458,8 @@ import { useClipboard } from '@/composables/useClipboard'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import pandaLicensesAPI, {
   type PandaLicense,
-  type PandaLicenseAudit
+  type PandaLicenseAudit,
+  type PandaRelayLog
 } from '@/api/admin/pandaLicenses'
 import { formatDateTime } from '@/utils/format'
 import type { Column } from '@/components/common/types'
@@ -293,6 +475,8 @@ import Icon from '@/components/icons/Icon.vue'
 
 type ActionName = 'approve' | 'unapprove' | 'disable' | 'enable' | 'resetUsage' | 'reissue'
 type PendingAction = { name: ActionName; license: PandaLicense }
+type ActiveTab = 'licenses' | 'logs'
+type LogLevel = PandaRelayLog['level']
 
 const { t, te } = useI18n()
 const appStore = useAppStore()
@@ -300,6 +484,7 @@ const { copyToClipboard } = useClipboard()
 
 const licenses = ref<PandaLicense[]>([])
 const loading = ref(false)
+const activeTab = ref<ActiveTab>('licenses')
 const search = ref('')
 const filters = reactive({ authorization: '', state: '', presence: '' })
 const pagination = reactive({ page: 1, pageSize: getPersistedPageSize(), total: 0 })
@@ -312,9 +497,32 @@ const showAudits = ref(false)
 const auditLicense = ref<PandaLicense | null>(null)
 const audits = ref<PandaLicenseAudit[]>([])
 const auditsLoading = ref(false)
+const showNoteDialog = ref(false)
+const noteLicense = ref<PandaLicense | null>(null)
+const noteValue = ref('')
+const noteSaving = ref(false)
+const logs = ref<PandaRelayLog[]>([])
+const logsLoading = ref(false)
+const logSearch = ref('')
+const logFilters = reactive({ tenantId: '', level: '', from: '', to: '' })
+const logPagination = reactive({ page: 1, pageSize: getPersistedPageSize(), total: 0 })
+const logSort = reactive({ by: 'reported_at', order: 'desc' as 'asc' | 'desc' })
 let controller: AbortController | null = null
+let logController: AbortController | null = null
 let refreshTimer: number | undefined
 
+const tabs = computed(() => [
+  { value: 'licenses' as const, label: t('admin.pandaLicenses.licenseTab') },
+  { value: 'logs' as const, label: t('admin.pandaLicenses.logTab') }
+])
+const logLevelOptions = computed(() => [
+  { value: '', label: t('admin.pandaLicenses.allLogLevels') },
+  { value: 'info', label: t('admin.pandaLicenses.logLevels.info') },
+  { value: 'warning', label: t('admin.pandaLicenses.logLevels.warning') },
+  { value: 'error', label: t('admin.pandaLicenses.logLevels.error') },
+  { value: 'critical', label: t('admin.pandaLicenses.logLevels.critical') },
+  { value: 'debug', label: t('admin.pandaLicenses.logLevels.debug') }
+])
 const authorizationOptions = computed(() => [
   { value: '', label: t('admin.pandaLicenses.allAuthorization') },
   { value: 'verified', label: t('admin.pandaLicenses.verified') },
@@ -335,6 +543,7 @@ const columns = computed<Column[]>(() => [
   { key: 'license_id', label: t('admin.pandaLicenses.licenseId'), sortable: true },
   { key: 'tenant_id', label: t('admin.pandaLicenses.tenant'), sortable: true },
   { key: 'device_suffix', label: t('admin.pandaLicenses.device') },
+  { key: 'note', label: t('admin.pandaLicenses.note') },
   { key: 'authorization', label: t('admin.pandaLicenses.authorization'), sortable: true },
   { key: 'usage', label: t('admin.pandaLicenses.usage'), sortable: true },
   { key: 'presence', label: t('admin.pandaLicenses.presence'), sortable: true },
@@ -342,6 +551,17 @@ const columns = computed<Column[]>(() => [
   { key: 'last_seen_at', label: t('admin.pandaLicenses.lastSeen'), sortable: true },
   { key: 'created_at', label: t('admin.pandaLicenses.createdAt'), sortable: true },
   { key: 'actions', label: t('admin.pandaLicenses.actions') }
+])
+
+const logColumns = computed<Column[]>(() => [
+  { key: 'reported_at', label: t('admin.pandaLicenses.logTime'), sortable: true },
+  { key: 'level', label: t('admin.pandaLicenses.logLevel'), sortable: true },
+  { key: 'tenant_id', label: t('admin.pandaLicenses.tenant'), sortable: true },
+  { key: 'account_suffix', label: t('admin.pandaLicenses.logAccount') },
+  { key: 'event', label: t('admin.pandaLicenses.logEvent'), sortable: true },
+  { key: 'operation', label: t('admin.pandaLicenses.logOperation') },
+  { key: 'code', label: t('admin.pandaLicenses.logCode') },
+  { key: 'message', label: t('admin.pandaLicenses.logMessage') }
 ])
 
 const actionTranslation = (prefix: 'confirm' | 'title', name: ActionName) => {
@@ -438,6 +658,148 @@ function handleSort(key: string, order: 'asc' | 'desc') {
   void loadLicenses()
 }
 
+function switchTab(tab: ActiveTab) {
+  if (activeTab.value === tab) return
+  activeTab.value = tab
+  if (tab === 'logs') {
+    controller?.abort()
+    void loadLogs()
+  } else {
+    logController?.abort()
+    void loadLicenses()
+  }
+}
+
+function logTimeParam(value: string) {
+  if (!value) return undefined
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString()
+}
+
+async function loadLogs(silent = false) {
+  logController?.abort()
+  const current = new AbortController()
+  logController = current
+  if (!silent) logsLoading.value = true
+  try {
+    const result = await pandaLicensesAPI.logs(
+      logPagination.page,
+      logPagination.pageSize,
+      {
+        search: logSearch.value || undefined,
+        tenant_id: logFilters.tenantId || undefined,
+        level: logFilters.level || undefined,
+        from: logTimeParam(logFilters.from),
+        to: logTimeParam(logFilters.to),
+        sort_by: logSort.by,
+        sort_order: logSort.order
+      },
+      { signal: current.signal }
+    )
+    if (current.signal.aborted || logController !== current) return
+    logs.value = result.items
+    logPagination.total = result.total
+  } catch (error: any) {
+    if (current.signal.aborted || error?.code === 'ERR_CANCELED') return
+    appStore.showError(error?.message || t('admin.pandaLicenses.logLoadFailed'))
+  } finally {
+    if (logController === current) {
+      logController = null
+      if (!silent) logsLoading.value = false
+    }
+  }
+}
+
+function handleLogSearch() {
+  logPagination.page = 1
+  void loadLogs()
+}
+
+function handleLogFilter() {
+  logPagination.page = 1
+  void loadLogs()
+}
+
+function handleLogPageChange(page: number) {
+  logPagination.page = page
+  void loadLogs()
+}
+
+function handleLogPageSizeChange(pageSize: number) {
+  logPagination.pageSize = pageSize
+  logPagination.page = 1
+  void loadLogs()
+}
+
+function handleLogSort(key: string, order: 'asc' | 'desc') {
+  logSort.by = key
+  logSort.order = order
+  logPagination.page = 1
+  void loadLogs()
+}
+
+function logLevelLabel(level: LogLevel) {
+  return t(`admin.pandaLicenses.logLevels.${level}`)
+}
+
+function logLevelClass(level: LogLevel) {
+  return {
+    debug: 'badge-gray',
+    info: 'badge-info',
+    warning: 'badge-warning',
+    error: 'badge-danger',
+    critical: 'badge-danger'
+  }[level] || 'badge-gray'
+}
+
+function logEventLabel(event: string) {
+  const key = `admin.pandaLicenses.logEvents.${event}`
+  return te(key) ? t(key) : event
+}
+
+function logOperationLabel(operation: string) {
+  const key = `admin.pandaLicenses.logOperations.${operation}`
+  return te(key) ? t(key) : operation
+}
+
+function hasLogContext(context: Record<string, unknown>) {
+  return Boolean(context && Object.keys(context).length)
+}
+
+function formatLogContext(context: Record<string, unknown>) {
+  return JSON.stringify(context, null, 2)
+}
+
+function openNote(license: PandaLicense) {
+  noteLicense.value = license
+  noteValue.value = license.note || ''
+  showNoteDialog.value = true
+}
+
+function closeNote() {
+  if (noteSaving.value) return
+  showNoteDialog.value = false
+  noteLicense.value = null
+  noteValue.value = ''
+}
+
+async function saveNote() {
+  const license = noteLicense.value
+  if (!license || noteSaving.value) return
+  noteSaving.value = true
+  try {
+    const updated = await pandaLicensesAPI.updateNote(license.license_id, noteValue.value)
+    const index = licenses.value.findIndex((item) => item.license_id === updated.license_id)
+    if (index >= 0) licenses.value[index] = updated
+    appStore.showSuccess(t('admin.pandaLicenses.noteSaved'))
+    noteSaving.value = false
+    closeNote()
+  } catch (error: any) {
+    noteSaving.value = false
+    appStore.showError(error?.message || t('admin.pandaLicenses.actionFailed'))
+  }
+}
+
 function openAction(name: ActionName, license: PandaLicense) {
   pendingAction.value = { name, license }
 }
@@ -503,7 +865,9 @@ function auditActionLabel(action: string) {
 onMounted(() => {
   void loadLicenses()
   refreshTimer = window.setInterval(() => {
-    if (!showAudits.value && !showReissuedKey.value && !pendingAction.value) {
+    if (activeTab.value === 'logs') {
+      void loadLogs(true)
+    } else if (!showAudits.value && !showReissuedKey.value && !pendingAction.value) {
       void loadLicenses(true)
     }
   }, 10_000)
@@ -511,6 +875,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   controller?.abort()
+  logController?.abort()
   if (refreshTimer) window.clearInterval(refreshTimer)
 })
 </script>
