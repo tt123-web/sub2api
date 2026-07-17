@@ -89,10 +89,10 @@ func TestNormalizePandaRelayLogUsesServerTimeForSkewedClock(t *testing.T) {
 	}
 }
 
-func TestNormalizePandaRelayLogAppliesTenDayRetentionWindow(t *testing.T) {
+func TestNormalizePandaRelayLogAppliesThreeDayRetentionWindow(t *testing.T) {
 	now := time.Date(2026, 7, 16, 10, 0, 0, 0, time.UTC)
-	insideWindow := now.Add(-10*24*time.Hour + time.Second)
-	outsideWindow := now.Add(-10*24*time.Hour - time.Second)
+	insideWindow := now.Add(-3*24*time.Hour + time.Second)
+	outsideWindow := now.Add(-3*24*time.Hour - time.Second)
 
 	inside, err := normalizePandaRelayLog(PandaRelayLogInput{
 		EventID:   strings.Repeat("c", 32),
@@ -117,7 +117,7 @@ func TestNormalizePandaRelayLogAppliesTenDayRetentionWindow(t *testing.T) {
 	if !outside.ReportedAt.Equal(now) {
 		t.Fatalf("outside-window reported at = %v, want server time %v", outside.ReportedAt, now)
 	}
-	if pandaRelayLogRetention != 10*24*time.Hour {
-		t.Fatalf("retention = %v, want 10 days", pandaRelayLogRetention)
+	if pandaRelayLogRetention != 3*24*time.Hour {
+		t.Fatalf("retention = %v, want 3 days", pandaRelayLogRetention)
 	}
 }
