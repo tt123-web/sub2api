@@ -1,14 +1,15 @@
 # Panda Relay 集成说明
 
-> 最后核对：2026-07-16，Asia/Shanghai。主运维交接位于 Panda Relay 仓库 `OPERATIONS_HANDOFF.md`，当前工作站路径为 `E:\git\panda-relay`。本文不得记录任何真实服务 Token、完整设备密钥或设备/账号标识。
+> 最后核对：2026-07-17 13:32，Asia/Shanghai。主运维交接位于 Panda Relay 仓库 `OPERATIONS_HANDOFF.md`，当前工作站路径为 `E:\git\panda-relay`。本文不得记录任何真实服务 Token、完整设备密钥或设备/账号标识。
 
 ## 当前基线
 
 - 源码目录：`H:\sub2api-main\sub2api`
 - 分支：`feat/account-custom-headers`
-- Panda 集成代码基线：`2260b584`
-- 线上镜像：`sub2api:panda-logs-10d-20260716`
-- 镜像由提交前的相同工作树构建，代码对应 `2260b584`；二进制版本元数据为 `e2b3bcdb-10dlogs`。
+- Panda 集成代码基线：`cc3a3ea7`
+- 线上镜像：`sub2api:panda-logs-3d-20260717`
+- 镜像代码对应 `cc3a3ea7`；二进制版本元数据为 `cc3a3ea7-3dlogs`。
+- 最后核对时应用容器为 `healthy`、重启次数 0，Panda 内部接口返回 200，PostgreSQL 与 Redis 未重启。
 - `deploy/docker-stage/` 是已有未跟踪目录，不属于 Panda 集成提交。
 
 ## 架构与职责
@@ -70,7 +71,7 @@ Panda Relay -> X-Panda-Service-Token -> /api/v1/internal/panda-licenses/*
 - `panda_licenses`：密钥编号、哈希、版本、设备绑定、租户、认证/停用状态、每日用量、在线时间和备注。
 - `panda_license_audits`：认证、停用、用量重置、重新签发、自助重新申请和备注变更审计。
 - `panda_relay_logs`：结构化运行日志。事件 ID 唯一，支持时间、级别、租户和事件筛选。
-- 运行日志保留 10 天。清理不是 Cron；每次 `IngestLogs` 成功入库时，同一事务删除 `received_at` 早于 10 天的数据。
+- 运行日志保留 3 天。清理不是 Cron；每次 `IngestLogs` 成功入库时，同一事务删除 `received_at` 早于 3 天的数据。
 - 上报端与入库端都必须遮蔽 Token、Authorization、Cookie、密码、设备标识、完整密钥、JWT 和长账号号段。
 - 后台日志表启用固定列布局和 1280px 最小宽度，避免 10 秒静默刷新时表头跳动。
 
@@ -108,6 +109,7 @@ Panda Relay -> X-Panda-Service-Token -> /api/v1/internal/panda-licenses/*
 | `71b9a32f` | 运行日志、设备备注和前端页签 |
 | `e2b3bcdb` | Panda 日志服务端二次脱敏 |
 | `2260b584` | 固定日志表格布局，保留期改为 10 天 |
+| `cc3a3ea7` | 运行日志保留期改为 3 天 |
 
 ## 验证命令
 
