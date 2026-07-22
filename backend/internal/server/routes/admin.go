@@ -61,6 +61,7 @@ func RegisterAdminRoutes(
 
 		// Panda Relay 设备密钥管理
 		registerPandaLicenseRoutes(admin, h)
+		registerGameRunReportRoutes(admin, h)
 
 		// 系统设置
 		registerSettingsRoutes(admin, h)

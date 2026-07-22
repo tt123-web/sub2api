@@ -95,6 +95,7 @@ type Config struct {
 	Idempotency             IdempotencyConfig             `mapstructure:"idempotency"`
 	BatchImage              BatchImageConfig              `mapstructure:"batch_image"`
 	PandaLicense            PandaLicenseConfig            `mapstructure:"panda_license"`
+	GameRunReport           GameRunReportConfig           `mapstructure:"game_run_report"`
 }
 
 type PandaLicenseConfig struct {
@@ -102,6 +103,10 @@ type PandaLicenseConfig struct {
 	TrialSecondsPerDay int    `mapstructure:"trial_seconds_per_day"`
 	TrialDelaySeconds  int    `mapstructure:"trial_delay_seconds"`
 	OnlineTTLSeconds   int    `mapstructure:"online_ttl_seconds"`
+}
+
+type GameRunReportConfig struct {
+	ServiceToken string `mapstructure:"service_token"`
 }
 
 type LogConfig struct {
@@ -1500,6 +1505,7 @@ func load(allowMissingJWTSecret bool) (*Config, error) {
 	cfg.JWT.Secret = strings.TrimSpace(cfg.JWT.Secret)
 	cfg.PandaLicense.ServiceToken = strings.TrimSpace(cfg.PandaLicense.ServiceToken)
 	cfg.LinuxDo.ClientID = strings.TrimSpace(cfg.LinuxDo.ClientID)
+	cfg.GameRunReport.ServiceToken = strings.TrimSpace(cfg.GameRunReport.ServiceToken)
 	cfg.LinuxDo.ClientSecret = strings.TrimSpace(cfg.LinuxDo.ClientSecret)
 	cfg.LinuxDo.AuthorizeURL = strings.TrimSpace(cfg.LinuxDo.AuthorizeURL)
 	cfg.LinuxDo.TokenURL = strings.TrimSpace(cfg.LinuxDo.TokenURL)
@@ -1875,6 +1881,8 @@ func setDefaults() {
 	viper.SetDefault("panda_license.trial_delay_seconds", 60)
 	viper.SetDefault("panda_license.online_ttl_seconds", 15)
 
+	// Desktop blackjack stop reports. Disabled until a token is configured.
+	viper.SetDefault("game_run_report.service_token", "")
 	// Default
 	// Admin credentials are created via the setup flow (web wizard / CLI / AUTO_SETUP).
 	// Do not ship fixed defaults here to avoid insecure "known credentials" in production.

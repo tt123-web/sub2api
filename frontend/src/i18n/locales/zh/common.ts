@@ -166,6 +166,7 @@ export default {
     subscriptions: '订阅管理',
     accounts: '账号管理',
     pandaLicenses: '设备密钥',
+    gameRunReports: '\u6e38\u620f\u505c\u6b62\u8bb0\u5f55',
     proxies: 'IP管理',
     redeemCodes: '兑换码',
     ops: '运维监控',

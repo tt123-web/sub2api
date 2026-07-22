@@ -166,6 +166,7 @@ export default {
     subscriptions: 'Subscriptions',
     accounts: 'Accounts',
     pandaLicenses: 'Device Licenses',
+    gameRunReports: 'Game Stop Records',
     proxies: 'Proxies',
     redeemCodes: 'Redeem Codes',
     ops: 'Ops',

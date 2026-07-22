@@ -41,6 +41,7 @@ func ProvideAdminHandlers(
 	paymentHandler *admin.PaymentHandler,
 	affiliateHandler *admin.AffiliateHandler,
 	pandaLicenseHandler *admin.PandaLicenseHandler,
+	gameRunReportHandler *admin.GameRunReportHandler,
 	complianceHandler *admin.ComplianceHandler,
 ) *AdminHandlers {
 	return &AdminHandlers{
@@ -76,6 +77,7 @@ func ProvideAdminHandlers(
 		Payment:                paymentHandler,
 		Affiliate:              affiliateHandler,
 		PandaLicense:           pandaLicenseHandler,
+		GameRunReport:          gameRunReportHandler,
 		Compliance:             complianceHandler,
 	}
 }
@@ -119,6 +121,7 @@ func ProvideHandlers(
 	availableChannelHandler *AvailableChannelHandler,
 	batchImageHandler *BatchImageHandler,
 	pandaLicenseHandler *PandaLicenseHandler,
+	gameRunReportHandler *GameRunReportHandler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 ) *Handlers {
@@ -141,6 +144,7 @@ func ProvideHandlers(
 		AvailableChannel: availableChannelHandler,
 		BatchImage:       batchImageHandler,
 		PandaLicense:     pandaLicenseHandler,
+		GameRunReport:    gameRunReportHandler,
 	}
 }
 
@@ -164,6 +168,7 @@ var ProviderSet = wire.NewSet(
 	NewAvailableChannelHandler,
 	NewBatchImageHandler,
 	NewPandaLicenseHandler,
+	NewGameRunReportHandler,
 
 	// Admin handlers
 	admin.NewDashboardHandler,
@@ -198,6 +203,7 @@ var ProviderSet = wire.NewSet(
 	admin.NewPaymentHandler,
 	admin.NewAffiliateHandler,
 	admin.NewPandaLicenseHandler,
+	admin.NewGameRunReportHandler,
 	admin.NewComplianceHandler,
 
 	// AdminHandlers and Handlers constructors

@@ -111,6 +111,11 @@ func registerRoutes(
 	routes.RegisterUserRoutes(v1, h, jwtAuth, settingService)
 	routes.RegisterAdminRoutes(v1, h, adminAuth, settingService)
 	routes.RegisterPandaLicenseInternalRoutes(v1, h.PandaLicense, middleware2.PandaServiceAuth(cfg))
+	routes.RegisterGameRunReportInternalRoutes(
+		v1,
+		h.GameRunReport,
+		middleware2.GameRunReportAuth(cfg),
+	)
 	routes.RegisterGatewayRoutes(r, h, apiKeyAuth, apiKeyService, subscriptionService, opsService, settingService, cfg)
 	routes.RegisterPaymentRoutes(v1, h.Payment, h.PaymentWebhook, h.Admin.Payment, jwtAuth, adminAuth, settingService)
 

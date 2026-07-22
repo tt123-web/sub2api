@@ -568,6 +568,7 @@ var ProviderSet = wire.NewSet(
 	NewRedeemService,
 	NewPromoService,
 	NewPandaLicenseService,
+	NewGameRunReportService,
 	NewUsageService,
 	NewDashboardService,
 	ProvidePricingService,

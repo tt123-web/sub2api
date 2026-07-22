@@ -1,0 +1,23 @@
+export default {
+  gameRunReports: {
+    title: '\u6e38\u620f\u505c\u6b62\u8bb0\u5f55',
+    description: '\u67e5\u8be2 PP \u5ba2\u6237\u7aef\u624b\u52a8\u6216\u5f02\u5e38\u505c\u6b62\u65f6\u4e0a\u62a5\u7684\u6d41\u6c34\u3001\u4f59\u989d\u548c\u5c40\u6570',
+    gamePlaceholder: '\u6309\u6e38\u620f\u540d\u79f0\u7b5b\u9009',
+    allStopTypes: '\u5168\u90e8\u505c\u6b62\u7c7b\u578b',
+    manual: '\u624b\u52a8\u5173\u95ed',
+    abnormal: '\u5f02\u5e38\u505c\u6b62',
+    from: '\u5f00\u59cb\u65f6\u95f4',
+    to: '\u7ed3\u675f\u65f6\u95f4',
+    refresh: '\u5237\u65b0',
+    gameName: '\u6e38\u620f',
+    stopType: '\u505c\u6b62\u7c7b\u578b',
+    stopReason: '\u505c\u6b62\u539f\u56e0',
+    turnover: '\u6d41\u6c34',
+    balance: '\u4f59\u989d',
+    rounds: '\u5c40\u6570',
+    reportedAt: '\u5ba2\u6237\u7aef\u65f6\u95f4',
+    receivedAt: '\u670d\u52a1\u5668\u65f6\u95f4',
+    empty: '\u6682\u65e0\u505c\u6b62\u8bb0\u5f55',
+    loadFailed: '\u505c\u6b62\u8bb0\u5f55\u52a0\u8f7d\u5931\u8d25'
+  }
+}
