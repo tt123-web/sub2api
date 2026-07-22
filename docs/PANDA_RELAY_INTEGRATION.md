@@ -131,3 +131,12 @@ Panda 相关改动至少覆盖 `panda_license`、`panda_relay_log` 和 `DataTabl
 生产服务器严禁执行 `go build`、`pnpm build` 或 `docker build`，也不得上传完整源码。正确流程为：本地构建前端和 Linux/amd64 嵌入式二进制，本机 Docker 构建镜像并运行验证，`docker save` 后计算 SHA-256，再上传成品镜像包。服务器只校验、`docker load`、修改 Compose 覆盖镜像并重建 `sub2api`，PostgreSQL 和 Redis 不得重启。
 
 部署验证完成后，删除服务器和本机的镜像传输包及临时构建目录；服务器保留上一镜像用于回滚。任何迁移前先创建数据库备份。详细命令和当前回滚镜像见 Panda Relay 仓库 `OPERATIONS_HANDOFF.md`。
+
+## Desktop Authorization Deployment Record
+
+- Date: 2026-07-22 (Asia/Shanghai)
+- Sub2API commit: `66b74744`
+- Image: `sub2api:blackjack-auth-66b74744`
+- Verification: local Go tests, frontend lint/typecheck/build, Linux/amd64 image version check, container health, public `/health`, and public desktop registration validation all passed.
+- Retention: the previous production image and a dated Compose override backup are retained for rollback; the upload archive and local temporary release directory are removed after verification.
+- Known behavior: the desktop routes reuse the existing device-license administration workflow. A newly registered device remains blocked until an administrator approves it.
