@@ -63,6 +63,7 @@ type Handlers struct {
 	BatchImage       *BatchImageHandler
 	PandaLicense     *PandaLicenseHandler
 	GameRunReport    *GameRunReportHandler
+	BlackjackDesktop *BlackjackDesktopHandler
 }
 
 // BuildInfo contains build-time information

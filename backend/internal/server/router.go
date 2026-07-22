@@ -111,6 +111,7 @@ func registerRoutes(
 	routes.RegisterUserRoutes(v1, h, jwtAuth, settingService)
 	routes.RegisterAdminRoutes(v1, h, adminAuth, settingService)
 	routes.RegisterPandaLicenseInternalRoutes(v1, h.PandaLicense, middleware2.PandaServiceAuth(cfg))
+	routes.RegisterBlackjackDesktopRoutes(v1, h.BlackjackDesktop)
 	routes.RegisterGameRunReportInternalRoutes(
 		v1,
 		h.GameRunReport,

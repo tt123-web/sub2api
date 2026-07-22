@@ -122,6 +122,7 @@ func ProvideHandlers(
 	batchImageHandler *BatchImageHandler,
 	pandaLicenseHandler *PandaLicenseHandler,
 	gameRunReportHandler *GameRunReportHandler,
+	blackjackDesktopHandler *BlackjackDesktopHandler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 ) *Handlers {
@@ -145,6 +146,7 @@ func ProvideHandlers(
 		BatchImage:       batchImageHandler,
 		PandaLicense:     pandaLicenseHandler,
 		GameRunReport:    gameRunReportHandler,
+		BlackjackDesktop: blackjackDesktopHandler,
 	}
 }
 
@@ -169,6 +171,7 @@ var ProviderSet = wire.NewSet(
 	NewBatchImageHandler,
 	NewPandaLicenseHandler,
 	NewGameRunReportHandler,
+	NewBlackjackDesktopHandler,
 
 	// Admin handlers
 	admin.NewDashboardHandler,
