@@ -1036,6 +1036,10 @@ type GatewayConfig struct {
 	// UserMessageQueue: 用户消息串行队列配置
 	// 对 role:"user" 的真实用户消息实施账号级串行化 + RPM 自适应延迟
 	UserMessageQueue UserMessageQueueConfig `mapstructure:"user_message_queue"`
+
+	// UpstreamCustomHeaders: 全局级上游自定义请求头（账号级通过 extra.custom_headers 配置）。
+	// 最终 merge 规则：全局打底，账号级覆盖，值为空串表示删除该 header。
+	UpstreamCustomHeaders map[string]string `mapstructure:"upstream_custom_headers"`
 }
 
 type GatewayLiveConfig struct {
