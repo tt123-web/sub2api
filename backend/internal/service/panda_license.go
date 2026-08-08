@@ -21,6 +21,8 @@ const (
 	defaultPandaTrialSeconds = 300
 	defaultPandaDelaySeconds = 60
 	defaultPandaOnlineTTL    = 15
+	PandaClientTypeRelay     = "panda_relay"
+	PandaClientTypeBlackjack = "blackjack_desktop"
 )
 
 var (
@@ -57,6 +59,7 @@ type PandaLicense struct {
 	ID           int64
 	LicenseID    string
 	TenantID     string
+	ClientType   string
 	DeviceID     string
 	KeyHash      string
 	KeyVersion   int
@@ -84,6 +87,7 @@ type PandaLicenseAudit struct {
 type PandaLicenseStatus struct {
 	LicenseID        string     `json:"license_id"`
 	TenantID         string     `json:"tenant_id"`
+	ClientType       string     `json:"client_type"`
 	Verified         bool       `json:"verified"`
 	Disabled         bool       `json:"disabled"`
 	RemainingSeconds *int       `json:"remaining_seconds"`
@@ -108,6 +112,7 @@ type PandaLicenseIssue struct {
 }
 
 type PandaLicenseApplyParams struct {
+	ClientType     string
 	DeviceID       string
 	CurrentKeyHash string
 	NewLicenseID   string
@@ -122,12 +127,14 @@ type PandaLicenseListFilter struct {
 	Authorization   string
 	State           string
 	Presence        string
+	ClientType      string
 	OnlineThreshold time.Time
 }
 
 type PandaLicenseImportRecord struct {
 	LicenseID    string
 	TenantID     string
+	ClientType   string
 	DeviceID     string
 	KeyHash      string
 	KeyVersion   int
@@ -198,6 +205,11 @@ func (s *PandaLicenseService) TrialSeconds() int { return s.trialSeconds }
 func (s *PandaLicenseService) DelaySeconds() int { return s.delaySeconds }
 
 func (s *PandaLicenseService) Apply(ctx context.Context, deviceID, currentKey string) (*PandaLicenseIssue, error) {
+	return s.ApplyForClient(ctx, deviceID, currentKey, PandaClientTypeRelay)
+}
+
+func (s *PandaLicenseService) ApplyForClient(ctx context.Context, deviceID, currentKey, clientType string) (*PandaLicenseIssue, error) {
+	clientType = normalizePandaClientType(clientType)
 	deviceID, err := normalizePandaDeviceID(deviceID)
 	if err != nil {
 		return nil, err
@@ -392,6 +404,7 @@ func (s *PandaLicenseService) status(item *PandaLicense, now time.Time) PandaLic
 	return PandaLicenseStatus{
 		LicenseID:        item.LicenseID,
 		TenantID:         item.TenantID,
+		ClientType:       item.ClientType,
 		Verified:         item.Verified,
 		Disabled:         item.Disabled,
 		RemainingSeconds: remaining,
@@ -408,6 +421,15 @@ func (s *PandaLicenseService) status(item *PandaLicense, now time.Time) PandaLic
 		LastSeenAt:       item.LastSeenAt,
 		UpdatedAt:        item.UpdatedAt,
 		Note:             item.Note,
+	}
+}
+
+func normalizePandaClientType(value string) string {
+	switch strings.TrimSpace(value) {
+	case PandaClientTypeBlackjack:
+		return PandaClientTypeBlackjack
+	default:
+		return PandaClientTypeRelay
 	}
 }
 

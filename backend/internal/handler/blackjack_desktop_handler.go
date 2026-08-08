@@ -45,7 +45,7 @@ func (h *BlackjackDesktopHandler) Register(c *gin.Context) {
 		return
 	}
 
-	issue, err := h.licenses.Apply(c.Request.Context(), strings.TrimSpace(req.DeviceID), "")
+	issue, err := h.licenses.ApplyForClient(c.Request.Context(), strings.TrimSpace(req.DeviceID), "", service.PandaClientTypeBlackjack)
 	if response.ErrorFrom(c, err) {
 		return
 	}

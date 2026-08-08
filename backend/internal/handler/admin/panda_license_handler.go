@@ -34,6 +34,7 @@ func (h *PandaLicenseHandler) List(c *gin.Context) {
 		Authorization: c.Query("authorization"),
 		State:         c.Query("state"),
 		Presence:      c.Query("presence"),
+		ClientType:    c.Query("client_type"),
 	})
 	if response.ErrorFrom(c, err) {
 		return

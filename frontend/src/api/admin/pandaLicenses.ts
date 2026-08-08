@@ -4,6 +4,7 @@ import type { BasePaginationResponse } from '@/types'
 export interface PandaLicense {
   license_id: string
   tenant_id: string
+  client_type: 'panda_relay' | 'blackjack_desktop'
   verified: boolean
   disabled: boolean
   remaining_seconds: number | null
@@ -40,6 +41,7 @@ export interface PandaRelayLog {
   event: string
   license_id: string
   tenant_id: string
+  client_type: 'panda_relay' | 'blackjack_desktop'
   account_suffix: string
   operation: string
   code: string
@@ -57,6 +59,7 @@ export interface PandaLicenseFilters {
   authorization?: string
   state?: string
   presence?: string
+  client_type?: string
   sort_by?: string
   sort_order?: 'asc' | 'desc'
 }

@@ -16,7 +16,7 @@ import (
 )
 
 const pandaLicenseColumns = `
-	id, license_id, tenant_id, device_id, key_hash, key_version,
+	id, license_id, tenant_id, client_type, device_id, key_hash, key_version,
 	verified, disabled, usage_date, used_seconds, created_at,
 	verified_at, key_rotated_at, last_seen_at, updated_at, note`
 
@@ -40,6 +40,7 @@ func scanPandaLicense(scanner pandaRowScanner) (*service.PandaLicense, error) {
 		&item.ID,
 		&item.LicenseID,
 		&item.TenantID,
+		&item.ClientType,
 		&item.DeviceID,
 		&item.KeyHash,
 		&item.KeyVersion,
@@ -82,7 +83,7 @@ func (r *pandaLicenseRepository) Apply(ctx context.Context, params service.Panda
 		return nil, err
 	}
 
-	item, err := queryPandaLicenseTx(ctx, tx, `device_id = $1 FOR UPDATE`, params.DeviceID)
+	item, err := queryPandaLicenseTx(ctx, tx, `device_id = $1 AND client_type = $2 FOR UPDATE`, params.DeviceID, params.ClientType)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -132,12 +133,12 @@ func (r *pandaLicenseRepository) Apply(ctx context.Context, params service.Panda
 	}
 	row := tx.QueryRowContext(ctx, `
 		INSERT INTO panda_licenses (
-			license_id, tenant_id, device_id, key_hash, key_version,
+			license_id, tenant_id, client_type, device_id, key_hash, key_version,
 			verified, disabled, usage_date, used_seconds, created_at,
 			key_rotated_at, last_seen_at, updated_at
-		) VALUES ($1, $2, $3, $4, 1, FALSE, FALSE, $5, 0, $6, $6, $6, $6)
+		) VALUES ($1, $2, $3, $4, $5, 1, FALSE, FALSE, $6, 0, $7, $7, $7, $7)
 		RETURNING `+pandaLicenseColumns,
-		params.NewLicenseID, tenantID, params.DeviceID, params.NewKeyHash,
+		params.NewLicenseID, tenantID, params.ClientType, params.DeviceID, params.NewKeyHash,
 		params.Today, params.Now,
 	)
 	item, err = scanPandaLicense(row)
@@ -468,7 +469,7 @@ func (r *pandaLicenseRepository) Import(ctx context.Context, records []service.P
 		record := records[i]
 		res, err := tx.ExecContext(ctx, `
 			INSERT INTO panda_licenses (
-				license_id, tenant_id, device_id, key_hash, key_version,
+				license_id, tenant_id, client_type, device_id, key_hash, key_version,
 				verified, disabled, usage_date, used_seconds, created_at,
 				verified_at, key_rotated_at, updated_at
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
@@ -588,6 +589,10 @@ func buildPandaLicenseWhere(filter service.PandaLicenseListFilter) (string, []an
 		args = append(args, value)
 		clauses = append(clauses, fmt.Sprintf(clause, len(args)))
 	}
+	if clientType := strings.TrimSpace(filter.ClientType); clientType == service.PandaClientTypeRelay || clientType == service.PandaClientTypeBlackjack {
+		add(`client_type = $%d`, clientType)
+	}
+
 	if search := strings.TrimSpace(filter.Search); search != "" {
 		args = append(args, "%"+search+"%")
 		index := len(args)

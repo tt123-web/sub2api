@@ -32,6 +32,12 @@
             />
           </div>
           <Select
+            v-model="filters.clientType"
+            :options="clientTypeOptions"
+            class="w-40"
+            @change="handleFilter"
+          />
+          <Select
             v-model="filters.authorization"
             :options="authorizationOptions"
             class="w-40"
@@ -126,6 +132,12 @@
             <code class="font-mono text-sm font-semibold text-gray-900 dark:text-gray-100">
               {{ value }}
             </code>
+          </template>
+
+          <template #cell-client_type="{ row }">
+            <span :class="['badge', row.client_type === 'blackjack_desktop' ? 'badge-info' : 'badge-gray']">
+              {{ row.client_type === 'blackjack_desktop' ? '黑桃21' : '熊猫中继' }}
+            </span>
           </template>
 
           <template #cell-tenant_id="{ value }">
@@ -488,7 +500,7 @@ const licenses = ref<PandaLicense[]>([])
 const loading = ref(false)
 const activeTab = ref<ActiveTab>('licenses')
 const search = ref('')
-const filters = reactive({ authorization: '', state: '', presence: '' })
+const filters = reactive({ clientType: '', authorization: '', state: '', presence: '' })
 const pagination = reactive({ page: 1, pageSize: getPersistedPageSize(), total: 0 })
 const sort = reactive({ by: 'created_at', order: 'desc' as 'asc' | 'desc' })
 const pendingAction = ref<PendingAction | null>(null)
@@ -525,6 +537,11 @@ const logLevelOptions = computed(() => [
   { value: 'critical', label: t('admin.pandaLicenses.logLevels.critical') },
   { value: 'debug', label: t('admin.pandaLicenses.logLevels.debug') }
 ])
+const clientTypeOptions = computed(() => [
+  { value: '', label: '全部客户端' },
+  { value: 'panda_relay', label: '熊猫中继' },
+  { value: 'blackjack_desktop', label: '黑桃21' }
+])
 const authorizationOptions = computed(() => [
   { value: '', label: t('admin.pandaLicenses.allAuthorization') },
   { value: 'verified', label: t('admin.pandaLicenses.verified') },
@@ -543,6 +560,7 @@ const presenceOptions = computed(() => [
 
 const columns = computed<Column[]>(() => [
   { key: 'license_id', label: t('admin.pandaLicenses.licenseId'), sortable: true },
+  { key: 'client_type', label: '客户端' },
   { key: 'tenant_id', label: t('admin.pandaLicenses.tenant'), sortable: true },
   { key: 'device_suffix', label: t('admin.pandaLicenses.device') },
   { key: 'note', label: t('admin.pandaLicenses.note') },
@@ -604,6 +622,7 @@ async function loadLicenses(silent = false) {
       pagination.pageSize,
       {
         search: search.value || undefined,
+        client_type: filters.clientType || undefined,
         authorization: filters.authorization || undefined,
         state: filters.state || undefined,
         presence: filters.presence || undefined,
