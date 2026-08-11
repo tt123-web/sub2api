@@ -1312,7 +1312,11 @@ func (s *OpenAIGatewayService) updateGrokUsageSnapshot(ctx context.Context, acco
 	// API keys retain the snapshot for observability but leave account health to
 	// the upstream pool. Other accounts install the immediate runtime and durable
 	// rate-limit state when the observed window is exhausted.
-	if hasActiveLimit && !account.IsPoolMode() {
+	// Pool-mode with 429: still install the runtime scheduling block so the
+	// admin UI and scheduler correctly reflect the account as rate-limited.
+	// Transient errors (5xx) remain pool-managed without a local block.
+	pool429 := account.IsPoolMode() && snapshot.StatusCode == http.StatusTooManyRequests
+	if (hasActiveLimit && !account.IsPoolMode()) || pool429 {
 		s.rateLimitGrok(stateCtx, account, resetAt)
 	} else if recovery {
 		clearGrokRateLimitAfterRecovery(stateCtx, s.accountRepo, account)
@@ -1667,11 +1671,11 @@ func (s *OpenAIGatewayService) handleGrokAccountUpstreamError(ctx context.Contex
 	if statusCode == http.StatusForbidden && s.applyGrokForbiddenPolicy(ctx, account, responseBody) {
 		return
 	}
-	if account.IsPoolMode() {
-		slog.Info("grok_pool_mode_error_state_skipped", "account_id", account.ID, "status_code", statusCode)
-		return
-	}
-	switch statusCode {
+		if account.IsPoolMode() && statusCode != http.StatusTooManyRequests && statusCode != http.StatusPaymentRequired && statusCode != http.StatusForbidden {
+			slog.Info("grok_pool_mode_error_state_skipped", "account_id", account.ID, "status_code", statusCode)
+			return
+		}
+		switch statusCode {
 	case http.StatusUnauthorized:
 		s.tempUnscheduleGrok(ctx, account, 10*time.Minute, "grok credentials unauthorized")
 	case http.StatusPaymentRequired:

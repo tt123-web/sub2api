@@ -2808,7 +2808,7 @@ func TestHandleGrokAccountUpstreamError429SetsRateLimitedFromRetryAfter(t *testi
 	require.Zero(t, repo.tempUnschedCalls)
 }
 
-func TestHandleGrokAccountUpstreamError429PoolModeKeepsSchedulingState(t *testing.T) {
+func TestHandleGrokAccountUpstreamError429PoolModeBlocksScheduling(t *testing.T) {
 	account := &Account{
 		ID:       613,
 		Platform: PlatformGrok,
@@ -2826,10 +2826,12 @@ func TestHandleGrokAccountUpstreamError429PoolModeKeepsSchedulingState(t *testin
 	)
 
 	require.Equal(t, 1, repo.updateCalls, "pool mode should retain the quota snapshot for observability")
-	require.Zero(t, repo.rateLimitedCalls)
+	// Pool-mode 429 now triggers a runtime scheduling block
+	// so the admin UI correctly reflects rate-limited status.
+	require.Equal(t, 1, repo.rateLimitedCalls)
 	require.Zero(t, repo.tempUnschedCalls)
-	require.False(t, svc.isOpenAIAccountRuntimeBlocked(account))
-	require.Nil(t, account.RateLimitResetAt)
+	require.True(t, svc.isOpenAIAccountRuntimeBlocked(account))
+	require.Equal(t, int64(613), repo.lastRateLimitedID, "rate limited account ID matches")
 }
 
 func TestHandleGrokAccountUpstreamError402RecoversAfterCooldownExpiry(t *testing.T) {
