@@ -440,6 +440,21 @@ gateway:
     failure_threshold: 2
     window_seconds: 60
     ttl_seconds: 600
+  # Grok free-tier local soft gate (scheduler filter only; admin QueryQuota/import probe bypasses it).
+  # Enabled by default because free detection requires an explicit subscription_tier/plan_type of "free".
+  # Stats/query failures fail open so DB issues do not block all Grok traffic.
+  grok:
+    # Email/password OAuth is off by default and hidden in the admin UI.
+    # Setting true enables POST /admin/grok/oauth/password (password → SSO → Build OAuth).
+    # Prefer SSO cookie, browser OAuth, or refresh_token re-auth in production.
+    password_auth_enabled: false
+    free_quota_soft_gate_enabled: true
+    free_quota_token_limit: 500000
+    free_quota_soft_gate_percent: 95
+    free_quota_window_hours: 24
+    # Stats cache for free-tier soft gate. Hot path never waits on DB: misses
+    # fail open and refresh in the background. Prefer >= 60s in production.
+    free_quota_stats_cache_seconds: 60
   # HTTP upstream connection pool settings (HTTP/2 + multi-proxy scenario defaults)
   # HTTP 上游连接池配置（HTTP/2 + 多代理场景默认值）
   # Max idle connections across all hosts
@@ -462,13 +477,6 @@ gateway:
   # client_idle_ttl_seconds: Client idle reclaim threshold (seconds), reclaimed when idle and no active requests
   # client_idle_ttl_seconds: 客户端空闲回收阈值（秒），超时且无活跃请求时回收
   client_idle_ttl_seconds: 900
-  # upstream_custom_headers: Global custom headers injected into every upstream request.
-  #   Can be overridden per-account via extra.custom_headers. Empty value deletes the header.
-  #   Useful when upstream enforces an IP allowlist / forwarded-header check.
-  # upstream_custom_headers: 全局上游自定义请求头，转发到所有上游时注入；
-  #   可被账号级 extra.custom_headers 覆盖；值为空串表示删除该 header。
-  # upstream_custom_headers:
-  #   X-Forwarded-For: "1.2.3.4"
   # Concurrency slot expiration time (minutes)
   # 并发槽位过期时间（分钟）
   concurrency_slot_ttl_minutes: 30
@@ -1015,24 +1023,6 @@ jwt:
   # - >0: 按分钟生效（优先于 expire_hour）
   # - =0: 回退使用 expire_hour
   access_token_expire_minutes: 0
-
-# =============================================================================
-# Panda Relay Device Licenses
-# Panda Relay 设备密钥
-# =============================================================================
-panda_license:
-  # Keep empty to disable the internal service API.
-  service_token: ""
-  trial_seconds_per_day: 300
-  trial_delay_seconds: 60
-  online_ttl_seconds: 15
-
-# =============================================================================
-# Desktop blackjack stop reports
-# Leave empty to disable the internal report API.
-# =============================================================================
-game_run_report:
-  service_token: ""
 
 # =============================================================================
 # TOTP (2FA) Configuration

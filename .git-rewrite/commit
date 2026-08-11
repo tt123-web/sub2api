@@ -1,0 +1,26 @@
+tree 6fe2bd0fbb1e872c771c9457233d7684cb07dba6
+parent 877bee84a18a37bd7b8b343bf6028a2b851d001a
+parent 6e2bb312812b214751e7602cf48271ab9efefbcb
+author Wesley Liddick <dev@sub2api.org> 1783904071 +0800
+committer GitHub <noreply@github.com> 1783904071 +0800
+gpgsig -----BEGIN PGP SIGNATURE-----
+ 
+ wsFcBAABCAAQBQJqVDdHCRC1aQ7uu5UhlAAAWB8QAAyuc8EmFTau/vF0ElOlyV52
+ SI/8AUzDGhsRVLfOLFoQW7+T5cNb34k7twHLc1XeMPzxBMkoLpwA5WpqKC0KsT8v
+ bG7lJY7cBWDBfxf8kMrD4yu13BqA22fJnyBee6pEEzAA5MK+7knwO9rk6tGiCJZ6
+ wMmMMlwIjAH4G11ZdpZDzY2Zk64b+YwAUYTpntj3EBX7CPo/L8yxuh30VoGegu5K
+ 1aTxNHJ5pX27CXysrI5q3s46j+JD0ezHRyYOVNVGhcHr4l4NQqY5b1rbFdo2RRxg
+ AWRlDTPHomOioEARww2Zt5mMX1zIbxogPnLRfGwV+m8EzxyYfhwj5LAgL5rKLj8Y
+ R8kAwvHrZjmWmSyZF8i0qy8LqvZ9cYckzEBlaVidbihJABd5bm76QBmaaValGs9h
+ Hpd/562NeeRzalZkDtzoS1x/qd4wJl8RX28Had2/9HLoKTpjXWNepZtPouvHAunX
+ Ew/d8RqoTAVmyZ4dd99UeZw9+CX/GB78FmT3oIkdK/7Smeksi6jiRZhIA560egAQ
+ oHqylb6zOxJjgcqtXo+7xHR8vU2DcCZtgnTrCDwxTMTyk3Eoca5iY2FfAWIT+82Q
+ pS/2BMn8QQnAbpKlN7OlVH6SNGOd5xrZK7I4xtP0BGLxWrLICYSIbkbms647Depl
+ rw7FIwoXfKfIFjjD3MEa
+ =brCM
+ -----END PGP SIGNATURE-----
+ 
+
+Merge pull request #4019 from wucm667/fix/compact-keepalive-writer-nil-guard
+
+fix(service): 补齐 compact keepalive writer nil 守卫

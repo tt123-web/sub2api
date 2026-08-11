@@ -449,9 +449,9 @@ func (s *AntigravityGatewayService) handleSingleAccountRetryInPlace(
 
 // antigravityRetryLoop 执行带 URL fallback 的重试循环
 func (s *AntigravityGatewayService) antigravityRetryLoop(p antigravityRetryLoopParams) (*antigravityRetryLoopResult, error) {
+
 	// 注入账号级上游自定义请求头（随 ctx 传递，最终由 http_upstream 统一应用）。
 	p.ctx = WithUpstreamCustomHeaders(p.ctx, p.account.GetCustomHeaders())
-
 	// 预检查：模型限流 + overages 启用 + 积分未耗尽 → 直接注入 AI Credits
 	overagesInjected := false
 	if p.requestedModel != "" && p.account.Platform == PlatformAntigravity &&

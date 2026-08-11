@@ -525,30 +525,6 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
-    path: '/admin/panda-licenses',
-    name: 'AdminPandaLicenses',
-    component: () => import('@/views/admin/PandaLicensesView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: true,
-      title: 'Device Licenses',
-      titleKey: 'admin.pandaLicenses.title',
-      descriptionKey: 'admin.pandaLicenses.description'
-    }
-  },
-  {
-    path: '/admin/game-run-reports',
-    name: 'AdminGameRunReports',
-    component: () => import('@/views/admin/GameRunReportsView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: true,
-      title: 'Game Stop Records',
-      titleKey: 'admin.gameRunReports.title',
-      descriptionKey: 'admin.gameRunReports.description'
-    }
-  },
-  {
     path: '/admin/announcements',
     name: 'AdminAnnouncements',
     component: () => import('@/views/admin/AnnouncementsView.vue'),

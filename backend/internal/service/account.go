@@ -6,6 +6,7 @@ import (
 	"errors"
 	"hash/fnv"
 	"log/slog"
+	"net/url"
 	"reflect"
 	"sort"
 	"strconv"
@@ -71,6 +72,7 @@ type Account struct {
 	modelMappingCacheRawPtr         uintptr
 	modelMappingCacheRawLen         int
 	modelMappingCacheRawSig         uint64
+	modelMappingCacheRuntimeVersion uint64
 
 	// header_overrides 热路径缓存（非持久化字段，同 model_mapping 缓存先例）
 	headerOverrideCache               map[string]string
@@ -553,6 +555,7 @@ func stringMappingFromRaw(raw any) map[string]string {
 }
 
 func (a *Account) GetModelMapping() map[string]string {
+	runtimeVersion := xai.RuntimeModelMappingVersion()
 	credentialsPtr := mapPtr(a.Credentials)
 	rawMapping, _ := a.Credentials["model_mapping"].(map[string]any)
 	rawPtr := mapPtr(rawMapping)
@@ -563,7 +566,8 @@ func (a *Account) GetModelMapping() map[string]string {
 	if a.modelMappingCacheReady &&
 		a.modelMappingCacheCredentialsPtr == credentialsPtr &&
 		a.modelMappingCacheRawPtr == rawPtr &&
-		a.modelMappingCacheRawLen == rawLen {
+		a.modelMappingCacheRawLen == rawLen &&
+		a.modelMappingCacheRuntimeVersion == runtimeVersion {
 		rawSig = modelMappingSignature(rawMapping)
 		rawSigReady = true
 		if a.modelMappingCacheRawSig == rawSig {
@@ -582,6 +586,7 @@ func (a *Account) GetModelMapping() map[string]string {
 	a.modelMappingCacheRawPtr = rawPtr
 	a.modelMappingCacheRawLen = rawLen
 	a.modelMappingCacheRawSig = rawSig
+	a.modelMappingCacheRuntimeVersion = runtimeVersion
 	return mapping
 }
 
@@ -953,115 +958,6 @@ func (a *Account) GetExtraString(key string) string {
 	return ""
 }
 
-// GetCustomHeaders 返回该账号配置的自定义上游请求头（存于 extra["custom_headers"]）。
-// 转发到上游时注入（对该账号每次直连/转发都生效）。非法 header 名/值会被跳过；无配置返回 nil。
-func (a *Account) GetCustomHeaders() map[string]string {
-	if a == nil || a.Extra == nil {
-		return nil
-	}
-	rawAny, ok := a.Extra["custom_headers"]
-	if !ok || rawAny == nil {
-		return nil
-	}
-	result := make(map[string]string)
-	switch raw := rawAny.(type) {
-	case map[string]string:
-		for k, v := range raw {
-			name := strings.TrimSpace(k)
-			if !isValidHeaderName(name) || !isValidHeaderValue(v) {
-				continue
-			}
-			result[name] = v
-		}
-	case map[string]any:
-		for k, v := range raw {
-			name := strings.TrimSpace(k)
-			s, ok := v.(string)
-			if !ok || !isValidHeaderName(name) || !isValidHeaderValue(s) {
-				continue
-			}
-			result[name] = s
-		}
-	default:
-		return nil
-	}
-	if len(result) == 0 {
-		return nil
-	}
-	return result
-}
-
-// ValidateCustomHeaders 校验 extra["custom_headers"] 的结构与合法性。
-// 允许不存在（nil）；存在时必须是 string→string，名为合法 token，名/值不含 CR/LF。
-func ValidateCustomHeaders(extra map[string]any) error {
-	if extra == nil {
-		return nil
-	}
-	rawAny, ok := extra["custom_headers"]
-	if !ok || rawAny == nil {
-		return nil
-	}
-	raw := customHeadersMap(rawAny)
-	if raw == nil {
-		return errors.New("custom_headers must be an object of header name to string value")
-	}
-	for k, v := range raw {
-		name := strings.TrimSpace(k)
-		if name == "" {
-			return errors.New("custom_headers contains an empty header name")
-		}
-		if !isValidHeaderName(name) {
-			return errors.New("custom_headers contains an invalid header name: " + k)
-		}
-		if !isValidHeaderValue(v) {
-			return errors.New("custom_headers value contains illegal characters for header: " + name)
-		}
-	}
-	return nil
-}
-
-func customHeadersMap(raw any) map[string]string {
-	switch headers := raw.(type) {
-	case map[string]string:
-		return headers
-	case map[string]any:
-		out := make(map[string]string, len(headers))
-		for k, v := range headers {
-			s, ok := v.(string)
-			if !ok {
-				return nil
-			}
-			out[k] = s
-		}
-		return out
-	default:
-		return nil
-	}
-}
-
-// isValidHeaderName 判断是否为合法的 HTTP header 字段名（RFC 7230 token）。
-func isValidHeaderName(name string) bool {
-	if name == "" {
-		return false
-	}
-	for _, r := range name {
-		// token 字符集：ASCII 可见字符，排除分隔符
-		if r < 0x21 || r > 0x7E {
-			return false
-		}
-		switch r {
-		case '(', ')', '<', '>', '@', ',', ';', ':', '\\', '"', '/', '[', ']', '?', '=', '{', '}':
-			return false
-		}
-	}
-	return true
-}
-
-// isValidHeaderValue 拒绝包含 CR/LF/NUL 的值，防止 header 注入。
-func isValidHeaderValue(value string) bool {
-	return !strings.ContainsAny(value, "\r\n\x00")
-}
-
 func (a *Account) GetClaudeUserID() string {
 	if v := strings.TrimSpace(a.GetExtraString("claude_user_id")); v != "" {
 		return v
@@ -1420,25 +1316,47 @@ func (a *Account) GetOpenAIRefreshToken() string {
 // traffic (OAuth authorization and token refresh) always uses the official
 // auth endpoints regardless of this value.
 func (a *Account) GetGrokBaseURL() string {
-	if !a.IsGrok() {
+	if a == nil || !a.IsGrok() {
 		return ""
 	}
-	baseURL := strings.TrimSpace(a.GetCredential("base_url"))
 	if a.IsGrokOAuth() {
-		// Operators switch subscription traffic between the official CLI
-		// gateway, the official/regional API hosts and third-party relays
-		// (individual endpoints go down from time to time), so a stored
-		// value is always honored as-is. Only empty or unparseable values
-		// fall back to the default CLI gateway.
-		if baseURL == "" || !xai.IsParseableBaseURL(baseURL) {
-			return xai.DefaultCLIBaseURL
+		return a.GetGrokBaseURLOr(xai.DefaultCLIBaseURL)
+	}
+	return a.GetGrokBaseURLOr(xai.DefaultBaseURL)
+}
+
+// GetGrokBaseURLOr resolves an explicit account endpoint, falling back to the
+// supplied default. Official OAuth endpoints are normalized here; custom
+// endpoints are retained for the request builder's operator URL policy.
+func (a *Account) GetGrokBaseURLOr(defaultBaseURL string) string {
+	if a == nil || !a.IsGrok() {
+		return ""
+	}
+	defaultBaseURL = strings.TrimRight(strings.TrimSpace(defaultBaseURL), "/")
+	if defaultBaseURL == "" {
+		if a.IsGrokOAuth() {
+			defaultBaseURL = xai.DefaultCLIBaseURL
+		} else {
+			defaultBaseURL = xai.DefaultBaseURL
 		}
+	}
+	baseURL := strings.TrimSpace(a.GetCredential("base_url"))
+	if baseURL == "" {
+		return defaultBaseURL
+	}
+	if !a.IsGrokOAuth() {
 		return baseURL
 	}
-	if baseURL != "" {
-		return baseURL
+	// Explicit regional/API or custom values remain pinned. Custom endpoints are checked by the
+	// operator URL policy at the request builder, which has access to config.
+	if validated, err := xai.ValidateTrustedBaseURL(baseURL); err == nil {
+		return validated
 	}
-	return xai.DefaultBaseURL
+	if parsed, err := url.Parse(baseURL); err == nil && parsed.Scheme != "" && parsed.Host != "" &&
+		parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "" {
+		return strings.TrimRight(baseURL, "/")
+	}
+	return defaultBaseURL
 }
 
 // GetGrokMediaBaseURL selects the upstream used by Grok Imagine APIs.
@@ -2970,3 +2888,110 @@ func (a *Account) QuotaDimensionOrDefault() string {
 	}
 	return a.QuotaDimension
 }
+func (a *Account) GetCustomHeaders() map[string]string {
+	if a == nil || a.Extra == nil {
+		return nil
+	}
+	rawAny, ok := a.Extra["custom_headers"]
+	if !ok || rawAny == nil {
+		return nil
+	}
+	result := make(map[string]string)
+	switch raw := rawAny.(type) {
+	case map[string]string:
+		for k, v := range raw {
+			name := strings.TrimSpace(k)
+			if !isValidHeaderName(name) || !isValidHeaderValue(v) {
+				continue
+			}
+			result[name] = v
+		}
+	case map[string]any:
+		for k, v := range raw {
+			name := strings.TrimSpace(k)
+			s, ok := v.(string)
+			if !ok || !isValidHeaderName(name) || !isValidHeaderValue(s) {
+				continue
+			}
+			result[name] = s
+		}
+	default:
+		return nil
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
+}
+
+// ValidateCustomHeaders 校验 extra["custom_headers"] 的结构与合法性。
+// 允许不存在（nil）；存在时必须是 string→string，名为合法 token，名/值不含 CR/LF。
+func ValidateCustomHeaders(extra map[string]any) error {
+	if extra == nil {
+		return nil
+	}
+	rawAny, ok := extra["custom_headers"]
+	if !ok || rawAny == nil {
+		return nil
+	}
+	raw := customHeadersMap(rawAny)
+	if raw == nil {
+		return errors.New("custom_headers must be an object of header name to string value")
+	}
+	for k, v := range raw {
+		name := strings.TrimSpace(k)
+		if name == "" {
+			return errors.New("custom_headers contains an empty header name")
+		}
+		if !isValidHeaderName(name) {
+			return errors.New("custom_headers contains an invalid header name: " + k)
+		}
+		if !isValidHeaderValue(v) {
+			return errors.New("custom_headers value contains illegal characters for header: " + name)
+		}
+	}
+	return nil
+}
+
+func customHeadersMap(raw any) map[string]string {
+	switch headers := raw.(type) {
+	case map[string]string:
+		return headers
+	case map[string]any:
+		out := make(map[string]string, len(headers))
+		for k, v := range headers {
+			s, ok := v.(string)
+			if !ok {
+				return nil
+			}
+			out[k] = s
+		}
+		return out
+	default:
+		return nil
+	}
+}
+
+// isValidHeaderName 判断是否为合法的 HTTP header 字段名（RFC 7230 token）。
+func isValidHeaderName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		// token 字符集：ASCII 可见字符，排除分隔符
+		if r < 0x21 || r > 0x7E {
+			return false
+		}
+		switch r {
+		case '(', ')', '<', '>', '@', ',', ';', ':', '\\', '"', '/', '[', ']', '?', '=', '{', '}':
+			return false
+		}
+	}
+	return true
+}
+
+// isValidHeaderValue 拒绝包含 CR/LF/NUL 的值，防止 header 注入。
+func isValidHeaderValue(value string) bool {
+	return !strings.ContainsAny(value, "\r\n\x00")
+}
+

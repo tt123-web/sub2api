@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/tlsfingerprint"
 	"github.com/gin-gonic/gin"
@@ -100,43 +99,6 @@ func (r *openAIAccountTestRepo) SetError(_ context.Context, id int64, errorMsg s
 	r.setErrorID = id
 	r.setErrorMsg = errorMsg
 	return nil
-}
-
-func TestAccountTestService_ClaudeTestPropagatesCustomHeaders(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	ctx, _ := newTestContext()
-	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/v1/admin/accounts/478/test", nil)
-
-	resp := newJSONResponse(http.StatusOK, "")
-	resp.Body = io.NopCloser(strings.NewReader(`data: {"type":"message_start","message":{"usage":{"input_tokens":1,"output_tokens":0}}}
-
-data: {"type":"message_delta","usage":{"output_tokens":1}}
-
-data: {"type":"message_stop"}
-
-`))
-	repo := &openAIAccountTestRepo{mockAccountRepoForGemini: mockAccountRepoForGemini{accountsByID: map[int64]*Account{
-		478: {
-			ID:          478,
-			Platform:    PlatformAnthropic,
-			Type:        AccountTypeAPIKey,
-			Concurrency: 1,
-			Credentials: map[string]any{"api_key": "test-key", "base_url": "https://superapi.buzz"},
-			Extra: map[string]any{"custom_headers": map[string]any{
-				"X-Forwarded-For": "13.115.232.238",
-				"X-Real-IP":       "13.115.232.238",
-			}},
-		},
-	}}}
-	upstream := &queuedHTTPUpstream{responses: []*http.Response{resp}}
-	svc := &AccountTestService{accountRepo: repo, httpUpstream: upstream, cfg: &config.Config{}}
-
-	err := svc.TestAccountConnection(ctx, 478, claude.DefaultTestModel, "", "")
-	require.NoError(t, err)
-	require.Len(t, upstream.requests, 1)
-	headers := UpstreamCustomHeadersFromContext(upstream.requests[0].Context())
-	require.Equal(t, "13.115.232.238", headers["X-Forwarded-For"])
-	require.Equal(t, "13.115.232.238", headers["X-Real-IP"])
 }
 
 func TestAccountTestService_OpenAISuccessPersistsSnapshotFromHeaders(t *testing.T) {

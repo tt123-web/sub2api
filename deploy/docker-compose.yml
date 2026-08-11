@@ -97,15 +97,6 @@ services:
       - JWT_EXPIRE_HOUR=${JWT_EXPIRE_HOUR:-24}
 
       # =======================================================================
-      # Panda Relay Device License Service
-      # =======================================================================
-      - PANDA_LICENSE_SERVICE_TOKEN=${PANDA_LICENSE_SERVICE_TOKEN:-}
-      - PANDA_LICENSE_TRIAL_SECONDS_PER_DAY=${PANDA_LICENSE_TRIAL_SECONDS_PER_DAY:-300}
-      - PANDA_LICENSE_TRIAL_DELAY_SECONDS=${PANDA_LICENSE_TRIAL_DELAY_SECONDS:-60}
-      - PANDA_LICENSE_ONLINE_TTL_SECONDS=${PANDA_LICENSE_ONLINE_TTL_SECONDS:-15}
-      - GAME_RUN_REPORT_SERVICE_TOKEN=${GAME_RUN_REPORT_SERVICE_TOKEN:-}
-
-      # =======================================================================
       # Setup Configuration
       # =======================================================================
       - SETUP_MIGRATION_TIMEOUT_SECONDS=${SETUP_MIGRATION_TIMEOUT_SECONDS:-0}

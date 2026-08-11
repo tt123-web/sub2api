@@ -19,12 +19,11 @@ import (
 
 // ForwardUpstream 使用 base_url + /v1/messages + 双 header 认证透传上游 Claude 请求
 func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.Context, account *Account, body []byte) (*ForwardResult, error) {
-	beginUpstreamResponseModelObservation(c)
-	startTime := time.Now()
 
 	// 注入账号级上游自定义请求头（随 ctx 传递，最终由 http_upstream 统一应用）。
 	ctx = WithUpstreamCustomHeaders(ctx, account.GetCustomHeaders())
-
+	beginUpstreamResponseModelObservation(c)
+	startTime := time.Now()
 	sessionID := getSessionID(c)
 	prefix := logPrefix(sessionID, account.Name)
 

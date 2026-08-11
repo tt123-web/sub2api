@@ -20,10 +20,6 @@ var defaultSensitiveKeys = map[string]struct{}{
 	"id_token":           {},
 	"client_secret":      {},
 	"password":           {},
-	"license_key":        {},
-	"current_key":        {},
-	"key_hash":           {},
-	"service_token":      {},
 }
 
 var defaultSensitiveKeyList = []string{
@@ -35,10 +31,6 @@ var defaultSensitiveKeyList = []string{
 	"id_token",
 	"client_secret",
 	"password",
-	"license_key",
-	"current_key",
-	"key_hash",
-	"service_token",
 }
 
 type textRedactPatterns struct {

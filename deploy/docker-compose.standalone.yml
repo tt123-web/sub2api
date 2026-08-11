@@ -80,11 +80,6 @@ services:
       # =======================================================================
       - JWT_SECRET=${JWT_SECRET:-}
       - JWT_EXPIRE_HOUR=${JWT_EXPIRE_HOUR:-24}
-      - PANDA_LICENSE_SERVICE_TOKEN=${PANDA_LICENSE_SERVICE_TOKEN:-}
-      - PANDA_LICENSE_TRIAL_SECONDS_PER_DAY=${PANDA_LICENSE_TRIAL_SECONDS_PER_DAY:-300}
-      - PANDA_LICENSE_TRIAL_DELAY_SECONDS=${PANDA_LICENSE_TRIAL_DELAY_SECONDS:-60}
-      - PANDA_LICENSE_ONLINE_TTL_SECONDS=${PANDA_LICENSE_ONLINE_TTL_SECONDS:-15}
-      - GAME_RUN_REPORT_SERVICE_TOKEN=${GAME_RUN_REPORT_SERVICE_TOKEN:-}
 
       # =======================================================================
       # Setup Configuration
