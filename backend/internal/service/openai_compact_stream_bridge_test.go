@@ -51,7 +51,7 @@ func parseCompactBridgeSSE(t *testing.T, body string) [][2]string {
 	return events
 }
 
-func TestBuildOpenAICompactSSEPayload_EmitsItemsAndCompleted(t *testing.T) {
+func TestBuildOpenAICompactSSEPayload_EmitsOnlyCompactionAndCompleted(t *testing.T) {
 	finalResponse := []byte(`{
 		"id":"resp_compact_1",
 		"object":"response",
@@ -68,7 +68,7 @@ func TestBuildOpenAICompactSSEPayload_EmitsItemsAndCompleted(t *testing.T) {
 	require.True(t, ok)
 
 	events := parseCompactBridgeSSE(t, string(payload))
-	require.Len(t, events, 3)
+	require.Len(t, events, 2)
 
 	require.Equal(t, "response.output_item.done", events[0][0])
 	first := events[0][1]
@@ -80,16 +80,32 @@ func TestBuildOpenAICompactSSEPayload_EmitsItemsAndCompleted(t *testing.T) {
 	require.Equal(t, "compact summary", gjson.Get(first, "item.summary.0.text").String())
 	require.True(t, gjson.Get(first, "item.opaque.kept").Bool(), "item 原始字段必须逐字节保留")
 
-	require.Equal(t, "response.output_item.done", events[1][0])
-	require.Equal(t, int64(1), gjson.Get(events[1][1], "output_index").Int())
-	require.Equal(t, "message", gjson.Get(events[1][1], "item.type").String())
-
-	require.Equal(t, "response.completed", events[2][0])
-	completed := events[2][1]
+	require.Equal(t, "response.completed", events[1][0])
+	completed := events[1][1]
 	require.Equal(t, "response.completed", gjson.Get(completed, "type").String())
 	require.Equal(t, "resp_compact_1", gjson.Get(completed, "response.id").String())
 	require.Equal(t, int64(13), gjson.Get(completed, "response.usage.total_tokens").Int())
-	require.Len(t, gjson.Get(completed, "response.output").Array(), 2)
+	require.Len(t, gjson.Get(completed, "response.output").Array(), 1)
+}
+
+func TestBuildOpenAICompactSSEPayload_RejectsMissingOrDuplicateCompaction(t *testing.T) {
+	for name, body := range map[string][]byte{
+		"missing":   []byte(`{"output":[{"type":"message"},{"type":"reasoning"}]}`),
+		"duplicate": []byte(`{"output":[{"type":"compaction"},{"type":"compaction_summary"}]}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, ok := buildOpenAICompactSSEPayload(body)
+			require.False(t, ok)
+		})
+	}
+}
+
+func TestBuildOpenAICompactSSEPayload_NormalizesCompactionSummaryAlias(t *testing.T) {
+	payload, ok := buildOpenAICompactSSEPayload([]byte(`{"id":"resp_alias","output":[{"type":"compaction_summary","encrypted_content":"x"}]}`))
+	require.True(t, ok)
+	events := parseCompactBridgeSSE(t, string(payload))
+	require.Equal(t, "compaction", gjson.Get(events[0][1], "item.type").String())
+	require.Equal(t, "compaction", gjson.Get(events[1][1], "response.output.0.type").String())
 }
 
 func TestBuildOpenAICompactSSEPayload_InjectsMissingResponseID(t *testing.T) {
@@ -154,10 +170,14 @@ func TestWriteOpenAICompactSSEBridge_RequiresMarkAndSuccessStatus(t *testing.T) 
 	require.False(t, writeOpenAICompactSSEBridge(c, http.StatusOK, finalResponse))
 	require.Zero(t, rec.Body.Len())
 
-	// 标记但上游非 2xx：错误响应保持 JSON 原样（Codex 依赖 HTTP 状态码走重试）。
+	// 标记但上游非 2xx：仍返回 response.failed，确保流式 Codex 客户端收到终止事件。
 	c, rec = newCompactBridgeTestContext(t, true)
-	require.False(t, writeOpenAICompactSSEBridge(c, http.StatusBadGateway, finalResponse))
-	require.Zero(t, rec.Body.Len())
+	require.True(t, writeOpenAICompactSSEBridge(c, http.StatusBadGateway, finalResponse))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "text/event-stream", rec.Header().Get("Content-Type"))
+	events := parseCompactBridgeSSE(t, rec.Body.String())
+	require.Len(t, events, 1)
+	require.Equal(t, "response.failed", events[0][0])
 
 	// 标记且 2xx：合成 SSE。
 	c, rec = newCompactBridgeTestContext(t, true)
@@ -287,7 +307,7 @@ func TestHandleSSEToJSON_CompactRawOutputItemDoneRepairsEmptyTerminalOutput(t *t
 	require.Len(t, events, 2)
 	require.Equal(t, "response.output_item.done", events[0][0])
 	item := gjson.Get(events[0][1], "item")
-	require.Equal(t, "compaction_summary", item.Get("type").String())
+	require.Equal(t, "compaction", item.Get("type").String())
 	require.Equal(t, "cmp_1", item.Get("id").String())
 	require.Equal(t, "compact-payload", item.Get("encrypted_content").String())
 	require.Equal(t, "compact summary", item.Get("summary.0.text").String())
@@ -445,15 +465,10 @@ func TestHandleSSEToJSON_CompactSupplementsMissingCompactionIntoNonEmptyOutput(t
 	require.NotNil(t, result)
 
 	events := parseCompactBridgeSSE(t, rec.Body.String())
-	require.Len(t, events, 3)
-	itemTypes := []string{
-		gjson.Get(events[0][1], "item.type").String(),
-		gjson.Get(events[1][1], "item.type").String(),
-	}
-	require.Contains(t, itemTypes, "compaction")
-	require.Contains(t, itemTypes, "message")
-	require.Equal(t, "response.completed", events[2][0])
-	require.Len(t, gjson.Get(events[2][1], "response.output").Array(), 2)
+	require.Len(t, events, 2)
+	require.Equal(t, "compaction", gjson.Get(events[0][1], "item.type").String())
+	require.Equal(t, "response.completed", events[1][0])
+	require.Len(t, gjson.Get(events[1][1], "response.output").Array(), 1)
 }
 
 // 补全逻辑的门控：非 compact 请求原样返回；终态已含 compaction 不重复补入。

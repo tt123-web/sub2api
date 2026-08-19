@@ -62,19 +62,21 @@ func writeOpenAICompactSSEBridge(c *gin.Context, statusCode int, finalResponse [
 	// goroutine 建立 happens-before，可安全接管 ResponseWriter。
 	committed := StopOpenAICompactSSEKeepaliveCommitted(c)
 	if statusCode < 200 || statusCode >= 300 {
-		if committed {
-			writeOpenAICompactSSEFailure(c, statusCode, finalResponse)
-			return true
+		if !committed {
+			header := c.Writer.Header()
+			header.Set("Content-Type", "text/event-stream")
+			header.Set("Cache-Control", "no-cache")
+			header.Set("Connection", "keep-alive")
+			header.Set("X-Accel-Buffering", "no")
+			c.Writer.WriteHeader(http.StatusOK)
 		}
-		return false
+		writeOpenAICompactSSEFailure(c, statusCode, finalResponse)
+		return true
 	}
 	payload, ok := buildOpenAICompactSSEPayload(finalResponse)
 	if !ok {
-		if committed {
-			writeOpenAICompactSSEFailure(c, http.StatusBadGateway, finalResponse)
-			return true
-		}
-		return false
+		writeOpenAICompactSSEFailureMessage(c, http.StatusBadGateway, "invalid_compaction_response", "Upstream compact response must contain exactly one compaction output item")
+		return true
 	}
 	if !committed {
 		header := c.Writer.Header()
@@ -170,8 +172,36 @@ func buildOpenAICompactSSEPayload(finalResponse []byte) ([]byte, bool) {
 		response = next
 	}
 
+	// Remote compaction v2 accepts exactly one compaction result. Upstreams can
+	// include ordinary message or reasoning items in the same response; exposing
+	// them makes Codex reject the compact task rather than consume the result.
+	var compactionItems []gjson.Result
+	for _, item := range gjson.GetBytes(response, "output").Array() {
+		if item.IsObject() && isOpenAICompactionOutputItem(item) {
+			compactionItems = append(compactionItems, item)
+		}
+	}
+	if len(compactionItems) != 1 {
+		return nil, false
+	}
+	// Remote compaction v2 consumes the canonical `compaction` item type.
+	// Some upstreams use the historical `compaction_summary` alias; accepting
+	// it on input is useful, but forwarding the alias makes Codex ignore the
+	// item and can leave the stream waiting for a usable completion.
+	if compactionItems[0].Get("type").String() != "compaction" {
+		canonicalItem, setErr := sjson.SetBytes([]byte(compactionItems[0].Raw), "type", "compaction")
+		if setErr != nil {
+			return nil, false
+		}
+		compactionItems[0] = gjson.ParseBytes(canonicalItem)
+	}
+
+	response, err := sjson.SetRawBytes(response, "output", []byte("["+compactionItems[0].Raw+"]"))
+	if err != nil {
+		return nil, false
+	}
+
 	var buf bytes.Buffer
-	outputIndex := 0
 	appendEvent := func(eventType string, data []byte) {
 		_, _ = buf.WriteString("event: ")
 		_, _ = buf.WriteString(eventType)
@@ -179,21 +209,15 @@ func buildOpenAICompactSSEPayload(finalResponse []byte) ([]byte, bool) {
 		_, _ = buf.Write(data)
 		_, _ = buf.WriteString("\n\n")
 	}
-	for _, item := range gjson.GetBytes(response, "output").Array() {
-		if !item.IsObject() {
-			continue
-		}
-		event, err := sjson.SetBytes([]byte(`{"type":"response.output_item.done"}`), "output_index", outputIndex)
-		if err != nil {
-			return nil, false
-		}
-		event, err = sjson.SetRawBytes(event, "item", []byte(item.Raw))
-		if err != nil {
-			return nil, false
-		}
-		appendEvent("response.output_item.done", event)
-		outputIndex++
+	event, err := sjson.SetBytes([]byte(`{"type":"response.output_item.done"}`), "output_index", 0)
+	if err != nil {
+		return nil, false
 	}
+	event, err = sjson.SetRawBytes(event, "item", []byte(compactionItems[0].Raw))
+	if err != nil {
+		return nil, false
+	}
+	appendEvent("response.output_item.done", event)
 
 	completed, err := sjson.SetRawBytes([]byte(`{"type":"response.completed"}`), "response", response)
 	if err != nil {
@@ -201,6 +225,15 @@ func buildOpenAICompactSSEPayload(finalResponse []byte) ([]byte, bool) {
 	}
 	appendEvent("response.completed", completed)
 	return buf.Bytes(), true
+}
+
+func isOpenAICompactionOutputItem(item gjson.Result) bool {
+	switch item.Get("type").String() {
+	case "compaction", "compaction_summary":
+		return true
+	default:
+		return false
+	}
 }
 
 func openAICompactUsageParsableByCodex(usage gjson.Result) bool {

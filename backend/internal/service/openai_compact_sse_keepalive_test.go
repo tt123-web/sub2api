@@ -126,14 +126,16 @@ func TestWriteOpenAICompactSSEBridge_AfterKeepaliveCommitFailureEmitsFailedEvent
 	require.Equal(t, http.StatusBadGateway, streamErr.IntendedStatus)
 }
 
-// 心跳未提交时非 2xx 行为不变：返回 false，调用方按原 JSON+状态码写回。
-func TestWriteOpenAICompactSSEBridge_BeforeKeepaliveCommitFailureKeepsJSONPath(t *testing.T) {
+// 心跳未提交时非 2xx 同样写 response.failed，避免 Codex 观察到无终止事件的流关闭。
+func TestWriteOpenAICompactSSEBridge_BeforeKeepaliveCommitFailureWritesSSEFailure(t *testing.T) {
 	c, rec := newCompactBridgeTestContext(t, true)
 	stop := StartOpenAICompactSSEKeepalive(c, time.Hour)
 	stop()
 
-	require.False(t, writeOpenAICompactSSEBridge(c, http.StatusBadGateway, []byte(`{"error":{"message":"fast fail"}}`)))
-	require.Zero(t, rec.Body.Len())
+	require.True(t, writeOpenAICompactSSEBridge(c, http.StatusBadGateway, []byte(`{"error":{"message":"fast fail"}}`)))
+	events := parseCompactBridgeSSE(t, rec.Body.String())
+	require.Len(t, events, 1)
+	require.Equal(t, "response.failed", events[0][0])
 }
 
 // 未被显式拦截的写回路径（直接操作 c.Writer）也必须与心跳互斥：包装器在
