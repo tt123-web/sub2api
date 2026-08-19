@@ -29,17 +29,11 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 	body []byte,
 ) (*OpenAIForwardResult, error) {
 	startTime := time.Now()
-	// Remote compaction is a summarization turn. Codex includes its namespace
-	// tool catalogue in the original Responses request, but that catalogue has
-	// no role in compacting and some Chat-only upstreams reject it before the
-	// Responses-to-Chat bridge can run. Do not leak it into the fallback.
 	if isOpenAIResponsesCompactPath(c) {
-		for _, field := range []string{"tools", "tool_choice", "parallel_tool_calls"} {
-			var err error
-			body, err = sjson.DeleteBytes(body, field)
-			if err != nil {
-				return nil, fmt.Errorf("remove compact %s: %w", field, err)
-			}
+		var compactErr error
+		body, compactErr = buildOpenAIChatFallbackCompactRequestBody(body)
+		if compactErr != nil {
+			return nil, compactErr
 		}
 	}
 
@@ -134,6 +128,52 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 	return s.bufferChatCompletionsAsResponses(c, resp, originalModel, customTools, toolSearch, namespaceTools, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime)
 }
 
+// buildOpenAIChatFallbackCompactRequestBody turns Codex remote compaction into
+// an ordinary Chat summarization turn. Chat-only upstreams do not understand
+// compaction_trigger or Responses tool catalogues, so remove those protocol
+// items and append the same continuity-focused summary prompt used by the Grok
+// compact adapter.
+func buildOpenAIChatFallbackCompactRequestBody(body []byte) ([]byte, error) {
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf("decode chat fallback compact request: %w", err)
+	}
+	input, err := normalizeGrokCompactInput(payload["input"])
+	if err != nil {
+		return nil, err
+	}
+	filtered := make([]any, 0, len(input)+1)
+	for _, raw := range input {
+		if item, ok := raw.(map[string]any); ok {
+			switch strings.TrimSpace(stringValue(item["type"])) {
+			case "compaction_trigger", "additional_tools":
+				continue
+			}
+		}
+		filtered = append(filtered, raw)
+	}
+	filtered = append(filtered, map[string]any{
+		"type": "message",
+		"role": "user",
+		"content": []any{map[string]any{
+			"type": "input_text",
+			"text": grokCompactSummaryPrompt,
+		}},
+	})
+	payload["input"] = filtered
+	payload["stream"] = false
+	payload["store"] = false
+	delete(payload, "tools")
+	delete(payload, "tool_choice")
+	delete(payload, "parallel_tool_calls")
+
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("encode chat fallback compact request: %w", err)
+	}
+	return encoded, nil
+}
+
 func (s *OpenAIGatewayService) bufferChatCompletionsAsResponses(
 	c *gin.Context,
 	resp *http.Response,
@@ -204,12 +244,14 @@ func synthesizeOpenAICompactResponseFromChat(body []byte) []byte {
 	for _, item := range gjson.GetBytes(body, "output").Array() {
 		for _, part := range item.Get("content").Array() {
 			if text := strings.TrimSpace(part.Get("text").String()); text != "" {
-				if summary.Len() > 0 { summary.WriteByte('\n') }
+				if summary.Len() > 0 {
+					summary.WriteByte('\n')
+				}
 				summary.WriteString(text)
 			}
 		}
 	}
-	text := summary.String()
+	text := normalizeOpenAIChatFallbackCompactSummary(summary.String())
 	if text == "" {
 		text = "Chat Completions compact fallback produced no visible summary."
 	}
@@ -220,9 +262,19 @@ func synthesizeOpenAICompactResponseFromChat(body []byte) []byte {
 		item, _ = sjson.SetBytes(item, "summary", []map[string]string{{"type": "summary_text", "text": text}})
 	}
 	updated, err := sjson.SetRawBytes(body, "output", []byte("["+string(item)+"]"))
-	if err != nil { return body }
+	if err != nil {
+		return body
+	}
 	updated, _ = sjson.SetBytes(updated, "status", "completed")
 	return updated
+}
+
+func normalizeOpenAIChatFallbackCompactSummary(text string) string {
+	text = strings.TrimSpace(text)
+	if strings.HasPrefix(text, "<summary>") && strings.HasSuffix(text, "</summary>") {
+		text = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(text, "<summary>"), "</summary>"))
+	}
+	return text
 }
 
 func (s *OpenAIGatewayService) streamChatCompletionsAsResponses(

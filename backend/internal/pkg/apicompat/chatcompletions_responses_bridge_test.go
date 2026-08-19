@@ -17,6 +17,28 @@ func TestResponsesInputToChatMessages_DeveloperRoleMapsToSystem(t *testing.T) {
 	assert.JSONEq(t, `"follow project instructions"`, string(messages[0].Content))
 }
 
+func TestResponsesInputToChatMessages_ReplaysCompactionSummary(t *testing.T) {
+	input := json.RawMessage(`[
+		{"id":"cmp_1","type":"compaction","encrypted_content":"opaque","summary":[
+			{"type":"summary_text","text":"User wants DeepSeek through the Chat bridge."},
+			{"type":"summary_text","text":"The gateway changes are in progress."}
+		]},
+		{"type":"message","role":"user","content":[{"type":"input_text","text":"continue"}]}
+	]`)
+
+	messages, err := responsesInputToChatMessages("", input)
+	require.NoError(t, err)
+	require.Len(t, messages, 2)
+	assert.Equal(t, "user", messages[0].Role)
+	var summary string
+	require.NoError(t, json.Unmarshal(messages[0].Content, &summary))
+	assert.Contains(t, summary, "<conversation_summary>")
+	assert.Contains(t, summary, "User wants DeepSeek through the Chat bridge.")
+	assert.Contains(t, summary, "The gateway changes are in progress.")
+	assert.Equal(t, "user", messages[1].Role)
+	assert.Contains(t, string(messages[1].Content), "continue")
+}
+
 func TestResponsesInputToChatMessages_KeepsChatCompletionRoles(t *testing.T) {
 	input := json.RawMessage(`[
 		{"role":"system","content":"system message"},

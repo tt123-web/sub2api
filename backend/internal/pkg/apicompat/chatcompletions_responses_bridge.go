@@ -306,6 +306,19 @@ func buildChatMessagesFromItems(messages []ChatMessage, rawItems []json.RawMessa
 		role := chatCompletionsBridgeRole(rawString(item["role"]))
 		itemType := rawString(item["type"])
 		switch itemType {
+		case "compaction", "compaction_summary":
+			// Chat-only upstreams cannot consume the opaque compaction item. Replay
+			// its visible summary as conversation context so the first turn after
+			// compaction retains the discarded history.
+			if summary := extractResponsesCompactionSummary(item); summary != "" {
+				content, _ := json.Marshal("<conversation_summary>\n" + summary + "\n</conversation_summary>")
+				messages = append(messages, ChatMessage{Role: "user", Content: content})
+			}
+			pendingReasoning = ""
+			lastTurnReasoning = ""
+			continue
+		case "compaction_trigger":
+			continue
 		case "reasoning":
 			if txt := extractResponsesReasoningText(item); txt != "" {
 				pendingReasoning = txt
@@ -464,6 +477,22 @@ func buildChatMessagesFromItems(messages []ChatMessage, rawItems []json.RawMessa
 	}
 
 	return messages, mediaByCallID, nil
+}
+
+func extractResponsesCompactionSummary(item map[string]json.RawMessage) string {
+	var parts []struct {
+		Text string `json:"text"`
+	}
+	if err := json.Unmarshal(item["summary"], &parts); err != nil {
+		return ""
+	}
+	texts := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if text := strings.TrimSpace(part.Text); text != "" {
+			texts = append(texts, text)
+		}
+	}
+	return strings.Join(texts, "\n")
 }
 
 // extractToolOutputMedia rewrites only recognized image nodes. Media-free

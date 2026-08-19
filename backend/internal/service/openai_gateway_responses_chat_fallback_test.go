@@ -55,6 +55,37 @@ func TestForwardResponses_ForceChatCompletionsRoutesNonStreamingToChatCompletion
 	require.False(t, result.Stream)
 }
 
+func TestBuildOpenAIChatFallbackCompactRequestBodyAddsContinuityPrompt(t *testing.T) {
+	body := []byte(`{
+		"model":"deepseek-v4-pro",
+		"stream":true,
+		"store":true,
+		"tools":[{"type":"namespace","name":"tools"}],
+		"tool_choice":"auto",
+		"parallel_tool_calls":true,
+		"input":[
+			{"type":"message","role":"user","content":[{"type":"input_text","text":"remember this"}]},
+			{"type":"additional_tools","tools":[{"type":"namespace","name":"runtime"}]},
+			{"type":"compaction_trigger"}
+		]
+	}`)
+
+	patched, err := buildOpenAIChatFallbackCompactRequestBody(body)
+	require.NoError(t, err)
+	require.False(t, gjson.GetBytes(patched, "stream").Bool())
+	require.False(t, gjson.GetBytes(patched, "store").Bool())
+	require.False(t, gjson.GetBytes(patched, "tools").Exists())
+	require.False(t, gjson.GetBytes(patched, "tool_choice").Exists())
+	require.False(t, gjson.GetBytes(patched, "parallel_tool_calls").Exists())
+	require.Equal(t, "remember this", gjson.GetBytes(patched, "input.0.content.0.text").String())
+	require.Len(t, gjson.GetBytes(patched, "input").Array(), 2)
+	require.NotContains(t, string(patched), "compaction_trigger")
+	require.NotContains(t, string(patched), "additional_tools")
+	prompt := gjson.GetBytes(patched, "input.1.content.0.text").String()
+	require.Contains(t, prompt, "Primary Request and Intent")
+	require.Contains(t, prompt, "Respond with ONLY the <summary>...</summary> block")
+}
+
 func TestForwardResponses_PassthroughFlagWithUnsupportedResponsesUsesAccountMapping(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
