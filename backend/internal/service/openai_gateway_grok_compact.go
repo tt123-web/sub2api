@@ -8,6 +8,9 @@ import (
 	"github.com/google/uuid"
 )
 
+// Keep compacted context focused on actionable state, not stale tool transcripts.
+const compactContinuityPrompt = `Create a compact continuity note for the next assistant after older turns are discarded. Keep only the current user goal and constraints, decisions, relevant files and identifiers, verified results, active blockers, and one next action. Do not replay the conversation or list every user message. Do not include tool transcripts, shell output, login attempts, credentials, tokens, web scans, OCR data, unrelated exploration, or full source-code snippets. If an earlier <conversation_summary> exists, carry forward only facts still relevant to the current task. Output only one <summary>...</summary> block, under 2000 words.`
+
 // This is build_compaction_prompt(None, false) from grok-build. Grok does not
 // expose an OpenAI-compatible /responses/compact endpoint, so compacting is a
 // normal Responses turn whose final user item asks the model to summarize.
@@ -46,7 +49,7 @@ func buildGrokCompactRequestBody(body []byte) ([]byte, error) {
 		"role": "user",
 		"content": []any{map[string]any{
 			"type": "input_text",
-			"text": grokCompactSummaryPrompt,
+			"text": compactContinuityPrompt,
 		}},
 	})
 	payload["input"] = input

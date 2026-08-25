@@ -20,6 +20,50 @@ import (
 	"go.uber.org/zap"
 )
 
+type compactContinuityEntry struct {
+	Summary   string
+	UpdatedAt time.Time
+}
+
+func compactContinuitySessionKey(c *gin.Context, accountID int64) string {
+	if c == nil || accountID <= 0 {
+		return ""
+	}
+	for _, name := range []string{"session_id", "conversation_id", "x-codex-turn-state"} {
+		if value := strings.TrimSpace(c.GetHeader(name)); value != "" {
+			return fmt.Sprintf("%d:%s:%s", accountID, name, value)
+		}
+	}
+	return ""
+}
+
+func (s *OpenAIGatewayService) injectCompactContinuity(c *gin.Context, accountID int64, body []byte) []byte {
+	key := compactContinuitySessionKey(c, accountID)
+	if key == "" {
+		return body
+	}
+	value, ok := s.compactContinuityBySession.Load(key)
+	if !ok || time.Since(value.(compactContinuityEntry).UpdatedAt) > 2*time.Hour {
+		return body
+	}
+	var payload map[string]any
+	if json.Unmarshal(body, &payload) != nil {
+		return body
+	}
+	input, err := normalizeGrokCompactInput(payload["input"])
+	if err != nil {
+		return body
+	}
+	entry := value.(compactContinuityEntry)
+	input = append([]any{map[string]any{"type": "message", "role": "user", "content": []any{map[string]any{"type": "input_text", "text": "<conversation_summary>\n" + entry.Summary + "\n</conversation_summary>"}}}}, input...)
+	payload["input"] = input
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return body
+	}
+	return encoded
+}
+
 // forwardResponsesViaRawChatCompletions serves /v1/responses clients through an
 // upstream that only supports /v1/chat/completions.
 func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
@@ -35,6 +79,8 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 		if compactErr != nil {
 			return nil, compactErr
 		}
+	} else {
+		body = s.injectCompactContinuity(c, account.ID, body)
 	}
 
 	var responsesReq apicompat.ResponsesRequest
@@ -125,7 +171,7 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 	if clientStream {
 		return s.streamChatCompletionsAsResponses(c, resp, originalModel, customTools, toolSearch, namespaceTools, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime)
 	}
-	return s.bufferChatCompletionsAsResponses(c, resp, originalModel, customTools, toolSearch, namespaceTools, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime)
+	return s.bufferChatCompletionsAsResponses(c, resp, account.ID, originalModel, customTools, toolSearch, namespaceTools, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime)
 }
 
 // buildOpenAIChatFallbackCompactRequestBody turns Codex remote compaction into
@@ -157,7 +203,7 @@ func buildOpenAIChatFallbackCompactRequestBody(body []byte) ([]byte, error) {
 		"role": "user",
 		"content": []any{map[string]any{
 			"type": "input_text",
-			"text": grokCompactSummaryPrompt,
+			"text": compactContinuityPrompt,
 		}},
 	})
 	payload["input"] = filtered
@@ -177,6 +223,7 @@ func buildOpenAIChatFallbackCompactRequestBody(body []byte) ([]byte, error) {
 func (s *OpenAIGatewayService) bufferChatCompletionsAsResponses(
 	c *gin.Context,
 	resp *http.Response,
+	accountID int64,
 	originalModel string,
 	customTools map[string]bool,
 	toolSearch bool,
@@ -196,6 +243,13 @@ func (s *OpenAIGatewayService) bufferChatCompletionsAsResponses(
 	responseBody, marshalErr := json.Marshal(responsesResp)
 	if marshalErr != nil {
 		return nil, fmt.Errorf("marshal responses fallback response: %w", marshalErr)
+	}
+	if isOpenAIResponsesCompactPath(c) {
+		if summary := extractOpenAICompactSummary(responseBody); summary != "" {
+			if key := compactContinuitySessionKey(c, accountID); key != "" {
+				s.compactContinuityBySession.Store(key, compactContinuityEntry{Summary: summary, UpdatedAt: time.Now()})
+			}
+		}
 	}
 	if openAICompactClientWantsStream(c) && isOpenAIResponsesCompactPath(c) {
 		responseBody = synthesizeOpenAICompactResponseFromChat(responseBody)
@@ -267,6 +321,21 @@ func synthesizeOpenAICompactResponseFromChat(body []byte) []byte {
 	}
 	updated, _ = sjson.SetBytes(updated, "status", "completed")
 	return updated
+}
+
+func extractOpenAICompactSummary(body []byte) string {
+	var summary strings.Builder
+	for _, item := range gjson.GetBytes(body, "output").Array() {
+		for _, part := range item.Get("content").Array() {
+			if text := strings.TrimSpace(part.Get("text").String()); text != "" {
+				if summary.Len() > 0 {
+					summary.WriteByte('\n')
+				}
+				summary.WriteString(text)
+			}
+		}
+	}
+	return normalizeOpenAIChatFallbackCompactSummary(summary.String())
 }
 
 func normalizeOpenAIChatFallbackCompactSummary(text string) string {

@@ -136,7 +136,7 @@
 
           <template #cell-client_type="{ row }">
             <span :class="['badge', row.client_type === 'blackjack_desktop' ? 'badge-info' : 'badge-gray']">
-              {{ row.client_type === 'blackjack_desktop' ? '黑桃21' : '熊猫中继' }}
+              {{ row.client_type === 'blackjack_desktop' ? 'PP 平台' : '熊猫平台' }}
             </span>
           </template>
 
@@ -539,8 +539,8 @@ const logLevelOptions = computed(() => [
 ])
 const clientTypeOptions = computed(() => [
   { value: '', label: '全部客户端' },
-  { value: 'panda_relay', label: '熊猫中继' },
-  { value: 'blackjack_desktop', label: '黑桃21' }
+  { value: 'panda_relay', label: '熊猫平台' },
+  { value: 'blackjack_desktop', label: 'PP 平台' }
 ])
 const authorizationOptions = computed(() => [
   { value: '', label: t('admin.pandaLicenses.allAuthorization') },
