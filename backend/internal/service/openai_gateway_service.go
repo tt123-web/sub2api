@@ -461,6 +461,9 @@ type OpenAIGatewayService struct {
 	codexSnapshotThrottle               *accountWriteThrottle
 	codexModelsManifestCache            codexModelsManifestCache
 	openaiCompatSessionResponses        sync.Map
+	// compactContinuityBySession stores Chat fallback summaries by account and
+	// Codex session header. Entries are process-local and expire on replacement.
+	compactContinuityBySession          sync.Map
 	openaiCompatAnthropicDigestSessions sync.Map
 }
 
