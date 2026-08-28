@@ -61,6 +61,7 @@ type StreamEvent struct {
 	Input      string
 	Stop       bool
 	Percentage float64
+	Usage      Usage
 }
 
 type ToolUse struct {

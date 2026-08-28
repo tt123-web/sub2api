@@ -27,6 +27,35 @@ func TestParseEventStreamBytes_TextFallback(t *testing.T) {
 	}
 }
 
+func TestEventStreamDecoder_ToolAndUsageEvents(t *testing.T) {
+	body := append(kiroTestEventStreamFrame("toolUseEvent", []byte(`{"name":"Read","toolUseId":"toolu_1"}`)),
+		kiroTestEventStreamFrame("toolUseEvent", []byte(`{"input":"{\"file_path\":\"README.md\"}"}`))...)
+	body = append(body, kiroTestEventStreamFrame("toolUseEvent", []byte(`{"stop":true}`))...)
+	body = append(body, kiroTestEventStreamFrame("usageEvent", []byte(`{"usage":{"inputTokens":12,"outputTokens":7}}`))...)
+
+	decoder := NewEventStreamDecoder(bytes.NewReader(body))
+	wants := []struct {
+		eventType string
+		check     func(StreamEvent) bool
+	}{
+		{"toolUse", func(event StreamEvent) bool {
+			return event.ToolUse != nil && event.ToolUse.ToolUseID == "toolu_1" && event.ToolUse.Name == "Read"
+		}},
+		{"toolUseInput", func(event StreamEvent) bool { return event.Input == `{"file_path":"README.md"}` }},
+		{"toolUseStop", func(event StreamEvent) bool { return event.Stop }},
+		{"usage", func(event StreamEvent) bool { return event.Usage.InputTokens == 12 && event.Usage.OutputTokens == 7 }},
+	}
+	for _, want := range wants {
+		event, err := decoder.Decode()
+		if err != nil {
+			t.Fatalf("decode %s: %v", want.eventType, err)
+		}
+		if event.Type != want.eventType || !want.check(event) {
+			t.Fatalf("event = %#v, want type %s", event, want.eventType)
+		}
+	}
+}
+
 func kiroTestEventStreamFrame(eventType string, payload []byte) []byte {
 	var headers bytes.Buffer
 	writeKiroTestHeader(&headers, ":event-type", eventType)

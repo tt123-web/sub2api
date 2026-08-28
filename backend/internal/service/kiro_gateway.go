@@ -14,6 +14,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/kiro"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -191,23 +192,126 @@ func (s *GatewayService) handleKiroClaudeStream(ctx context.Context, c *gin.Cont
 	}}) {
 		return usage, nil, true, nil
 	}
-	if write("content_block_start", gin.H{"type": "content_block_start", "index": 0, "content_block": gin.H{"type": "text", "text": ""}}) {
+	if write("ping", gin.H{"type": "ping"}) {
 		return usage, nil, true, nil
 	}
 
 	var firstTokenMs *int
 	var contentBuilder strings.Builder
-	handleEvent := func(event kiro.StreamEvent) bool {
-		if event.Type != "content" || event.Content == "" {
-			return false
-		}
+	contentBlockIndex := 0
+	textBlockIndex := -1
+	textBlockOpen := false
+	type toolBlock struct {
+		index  int
+		closed bool
+	}
+	toolBlocks := make(map[string]*toolBlock)
+	toolOrder := make([]string, 0)
+	currentToolID := ""
+	stopReason := "end_turn"
+
+	markFirstToken := func() {
 		if firstTokenMs == nil {
 			ms := int(time.Since(startTime).Milliseconds())
 			firstTokenMs = &ms
 		}
-		contentBuilder.WriteString(event.Content)
-		usage.OutputTokens += (len([]rune(event.Content)) + 3) / 4
-		return write("content_block_delta", gin.H{"type": "content_block_delta", "index": 0, "delta": gin.H{"type": "text_delta", "text": event.Content}})
+	}
+	openTextBlock := func() bool {
+		if textBlockOpen {
+			return false
+		}
+		textBlockIndex = contentBlockIndex
+		contentBlockIndex++
+		textBlockOpen = true
+		return write("content_block_start", gin.H{"type": "content_block_start", "index": textBlockIndex, "content_block": gin.H{"type": "text", "text": ""}})
+	}
+	closeTextBlock := func() bool {
+		if !textBlockOpen {
+			return false
+		}
+		textBlockOpen = false
+		return write("content_block_stop", gin.H{"type": "content_block_stop", "index": textBlockIndex})
+	}
+	closeToolBlock := func(toolID string) bool {
+		block := toolBlocks[toolID]
+		if block == nil || block.closed {
+			return false
+		}
+		block.closed = true
+		if currentToolID == toolID {
+			currentToolID = ""
+		}
+		stopReason = "tool_use"
+		return write("content_block_stop", gin.H{"type": "content_block_stop", "index": block.index})
+	}
+	handleEvent := func(event kiro.StreamEvent) bool {
+		switch event.Type {
+		case "content":
+			if event.Content == "" {
+				return false
+			}
+			if openTextBlock() {
+				return true
+			}
+			markFirstToken()
+			contentBuilder.WriteString(event.Content)
+			usage.OutputTokens += (len([]rune(event.Content)) + 3) / 4
+			return write("content_block_delta", gin.H{"type": "content_block_delta", "index": textBlockIndex, "delta": gin.H{"type": "text_delta", "text": event.Content}})
+
+		case "toolUse":
+			if event.ToolUse == nil || strings.TrimSpace(event.ToolUse.Name) == "" {
+				return false
+			}
+			if closeTextBlock() {
+				return true
+			}
+			toolID := strings.TrimSpace(event.ToolUse.ToolUseID)
+			if toolID == "" {
+				toolID = "toolu_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
+			}
+			block := &toolBlock{index: contentBlockIndex}
+			contentBlockIndex++
+			toolBlocks[toolID] = block
+			toolOrder = append(toolOrder, toolID)
+			currentToolID = toolID
+			markFirstToken()
+			if write("content_block_start", gin.H{"type": "content_block_start", "index": block.index, "content_block": gin.H{
+				"type": "tool_use", "id": toolID, "name": event.ToolUse.Name, "input": gin.H{},
+			}}) {
+				return true
+			}
+			if event.ToolUse.Input != "" && write("content_block_delta", gin.H{"type": "content_block_delta", "index": block.index, "delta": gin.H{
+				"type": "input_json_delta", "partial_json": event.ToolUse.Input,
+			}}) {
+				return true
+			}
+			if event.ToolUse.Stop {
+				return closeToolBlock(toolID)
+			}
+
+		case "toolUseInput":
+			block := toolBlocks[currentToolID]
+			if block == nil || block.closed || event.Input == "" {
+				return false
+			}
+			return write("content_block_delta", gin.H{"type": "content_block_delta", "index": block.index, "delta": gin.H{
+				"type": "input_json_delta", "partial_json": event.Input,
+			}})
+
+		case "toolUseStop":
+			if event.Stop {
+				return closeToolBlock(currentToolID)
+			}
+
+		case "usage":
+			if event.Usage.InputTokens > 0 {
+				usage.InputTokens = event.Usage.InputTokens
+			}
+			if event.Usage.OutputTokens > 0 {
+				usage.OutputTokens = event.Usage.OutputTokens
+			}
+		}
+		return false
 	}
 
 	// Read the upstream in a separate goroutine so the response loop can emit
@@ -277,9 +381,11 @@ func (s *GatewayService) handleKiroClaudeStream(ctx context.Context, c *gin.Cont
 				goto streamDone
 			}
 			if result.err != nil {
-				if errors.Is(result.err, io.EOF) || errors.Is(result.err, io.ErrUnexpectedEOF) {
+				if errors.Is(result.err, io.EOF) {
 					goto streamDone
 				}
+				logger.LegacyPrintf("service.kiro_gateway", "upstream stream read failed: %v", result.err)
+				_ = write("error", gin.H{"type": "error", "error": gin.H{"type": "api_error", "message": "Kiro upstream stream was interrupted"}})
 				return usage, firstTokenMs, false, result.err
 			}
 			lastDataAt = time.Now()
@@ -298,15 +404,22 @@ func (s *GatewayService) handleKiroClaudeStream(ctx context.Context, c *gin.Cont
 	}
 
 streamDone:
-	usage.InputTokens = usage.OutputTokens / 2
-	if write("content_block_stop", gin.H{"type": "content_block_stop", "index": 0}) {
+	if closeTextBlock() {
 		return usage, firstTokenMs, true, nil
 	}
-	if write("message_delta", gin.H{"type": "message_delta", "delta": gin.H{"stop_reason": "end_turn", "stop_sequence": nil}, "usage": gin.H{"output_tokens": usage.OutputTokens}}) {
+	for _, toolID := range toolOrder {
+		if closeToolBlock(toolID) {
+			return usage, firstTokenMs, true, nil
+		}
+	}
+	if usage.InputTokens == 0 && usage.OutputTokens > 0 {
+		usage.InputTokens = usage.OutputTokens / 2
+	}
+	if write("message_delta", gin.H{"type": "message_delta", "delta": gin.H{"stop_reason": stopReason, "stop_sequence": nil}, "usage": gin.H{"output_tokens": usage.OutputTokens}}) {
 		return usage, firstTokenMs, true, nil
 	}
 	_ = write("message_stop", gin.H{"type": "message_stop"})
-	_ = contentBuilder
+	logger.LegacyPrintf("service.kiro_gateway", "stream completed: content_bytes=%d tool_blocks=%d stop_reason=%s", contentBuilder.Len(), len(toolOrder), stopReason)
 	return usage, firstTokenMs, false, nil
 }
 

@@ -255,10 +255,28 @@ func parseEventObject(raw string) (StreamEvent, bool) {
 	if v, ok := obj["stop"].(bool); ok {
 		return StreamEvent{Type: "toolUseStop", Stop: v}, true
 	}
+	if rawUsage, ok := obj["usage"].(map[string]any); ok {
+		return StreamEvent{Type: "usage", Usage: Usage{
+			InputTokens:  jsonNumberAsInt(rawUsage["inputTokens"]),
+			OutputTokens: jsonNumberAsInt(rawUsage["outputTokens"]),
+		}}, true
+	}
 	if v, ok := obj["contextUsagePercentage"].(float64); ok {
 		return StreamEvent{Type: "contextUsage", Percentage: v}, true
 	}
 	return StreamEvent{}, false
+}
+
+func jsonNumberAsInt(value any) int {
+	switch number := value.(type) {
+	case float64:
+		return int(number)
+	case json.Number:
+		result, _ := number.Int64()
+		return int(result)
+	default:
+		return 0
+	}
 }
 
 func eventStreamHeaderValue(headers []byte, targetName string) string {
