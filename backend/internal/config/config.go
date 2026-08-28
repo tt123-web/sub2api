@@ -2190,6 +2190,12 @@ func setDefaults() {
 	viper.SetDefault("image_storage.secret_access_key", "")
 	viper.SetDefault("image_storage.public_base_url", "")
 
+	// Registered with empty defaults so AutomaticEnv can reach PANDA_LICENSE_* env vars.
+	viper.SetDefault("panda_license.service_token", "")
+	viper.SetDefault("panda_license.trial_seconds_per_day", 0)
+	viper.SetDefault("panda_license.trial_delay_seconds", 0)
+	viper.SetDefault("panda_license.online_ttl_seconds", 0)
+
 	// Ops (vNext)
 	viper.SetDefault("ops.enabled", true)
 	viper.SetDefault("ops.use_preaggregated_tables", true)
