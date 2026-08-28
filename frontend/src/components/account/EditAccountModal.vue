@@ -957,6 +957,50 @@
       </div>
 
       <!-- Bedrock fields (for bedrock type, both SigV4 and API Key modes) -->
+      <div v-if="account.type === 'kiro'" class="space-y-4 rounded-lg border border-teal-200 bg-teal-50/60 p-4 dark:border-teal-800/40 dark:bg-teal-900/10">
+        <p class="text-xs text-teal-800 dark:text-teal-200">{{ t('admin.accounts.kiroHint') }}</p>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroAccessToken') }}</label>
+            <input v-model="editKiroAccessToken" type="password" class="input font-mono" autocomplete="new-password" :placeholder="kiroAccessTokenPresent ? '********' : ''" />
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroRefreshToken') }}</label>
+            <input v-model="editKiroRefreshToken" type="password" class="input font-mono" autocomplete="new-password" :placeholder="kiroRefreshTokenPresent ? '********' : ''" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroRegion') }}</label>
+            <input v-model="editKiroRegion" type="text" class="input" placeholder="us-east-1" />
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroAuthMethod') }}</label>
+            <select v-model="editKiroAuthMethod" class="input">
+              <option value="social">social</option>
+              <option value="builder-id">AWS Builder ID</option>
+              <option value="IdC">IAM Identity Center</option>
+              <option value="oidc">OIDC</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="input-label">{{ t('admin.accounts.kiroProfileArn') }}</label>
+          <input v-model="editKiroProfileArn" type="text" class="input font-mono" />
+        </div>
+        <div v-if="editKiroAuthMethod === 'oidc'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroClientId') }}</label>
+            <input v-model="editKiroClientId" type="text" class="input font-mono" />
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroClientSecret') }}</label>
+            <input v-model="editKiroClientSecret" type="password" class="input font-mono" autocomplete="new-password" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Bedrock fields (for bedrock type, both SigV4 and API Key modes) -->
       <div v-if="account.type === 'bedrock'" class="space-y-4">
         <!-- SigV4 fields -->
         <template v-if="!isBedrockAPIKeyMode">
@@ -2945,6 +2989,15 @@ const editBedrockSessionToken = ref('')
 const editBedrockRegion = ref('')
 const editBedrockForceGlobal = ref(false)
 const editBedrockApiKeyValue = ref('')
+const editKiroAccessToken = ref('')
+const editKiroRefreshToken = ref('')
+const editKiroRegion = ref('us-east-1')
+const editKiroAuthMethod = ref('social')
+const editKiroProfileArn = ref('')
+const editKiroClientId = ref('')
+const editKiroClientSecret = ref('')
+const kiroAccessTokenPresent = ref(false)
+const kiroRefreshTokenPresent = ref(false)
 const editVertexProjectId = ref('')
 const editVertexClientEmail = ref('')
 const editVertexLocation = ref('us-central1')
@@ -3518,6 +3571,15 @@ const syncFormFromAccount = (newAccount: Account | null) => {
 
   // Load intercept warmup requests setting (applies to all account types)
   const credentials = newAccount.credentials as Record<string, unknown> | undefined
+  kiroAccessTokenPresent.value = Boolean(newAccount.credentials_status?.has_access_token || credentials?.access_token)
+  kiroRefreshTokenPresent.value = Boolean(newAccount.credentials_status?.has_refresh_token || credentials?.refresh_token)
+  editKiroAccessToken.value = ''
+  editKiroRefreshToken.value = ''
+  editKiroRegion.value = typeof credentials?.region === 'string' ? credentials.region : 'us-east-1'
+  editKiroAuthMethod.value = typeof credentials?.auth_method === 'string' ? credentials.auth_method : 'social'
+  editKiroProfileArn.value = typeof credentials?.profile_arn === 'string' ? credentials.profile_arn : ''
+  editKiroClientId.value = typeof credentials?.client_id === 'string' ? credentials.client_id : ''
+  editKiroClientSecret.value = ''
   interceptWarmupRequests.value = credentials?.intercept_warmup_requests === true
   autoPauseOnExpired.value = newAccount.auto_pause_on_expired === true
   editVertexProjectId.value = ''
@@ -4583,6 +4645,32 @@ const handleSubmit = async () => {
         return
       }
 
+      updatePayload.credentials = newCredentials
+    } else if (props.account.type === 'kiro') {
+      const currentCredentials = (props.account.credentials as Record<string, unknown>) || {}
+      const newCredentials: Record<string, unknown> = { ...currentCredentials }
+      if (editKiroAccessToken.value.trim()) newCredentials.access_token = editKiroAccessToken.value.trim()
+      if (editKiroRefreshToken.value.trim()) newCredentials.refresh_token = editKiroRefreshToken.value.trim()
+      const hasAccessToken = Boolean(editKiroAccessToken.value.trim()) ||
+        (props.account.credentials_status?.has_access_token ?? Boolean(currentCredentials.access_token))
+      const hasRefreshToken = Boolean(editKiroRefreshToken.value.trim()) ||
+        (props.account.credentials_status?.has_refresh_token ?? Boolean(currentCredentials.refresh_token))
+      if (!hasAccessToken || !hasRefreshToken) {
+        appStore.showError(t('admin.accounts.kiroTokensRequired'))
+        return
+      }
+      newCredentials.region = editKiroRegion.value.trim() || 'us-east-1'
+      newCredentials.auth_method = editKiroAuthMethod.value
+      if (editKiroProfileArn.value.trim()) newCredentials.profile_arn = editKiroProfileArn.value.trim()
+      else delete newCredentials.profile_arn
+      if (editKiroClientId.value.trim()) newCredentials.client_id = editKiroClientId.value.trim()
+      if (editKiroClientSecret.value.trim()) newCredentials.client_secret = editKiroClientSecret.value.trim()
+      const modelMapping = buildModelRestrictionMapping()
+      if (modelMapping) newCredentials.model_mapping = modelMapping
+      else delete newCredentials.model_mapping
+      applyInterceptWarmup(newCredentials, interceptWarmupRequests.value, 'edit')
+      applyAccountSchedulingThresholdOverridePatch(newCredentials, currentCredentials)
+      if (!applyTempUnschedConfig(newCredentials)) return
       updatePayload.credentials = newCredentials
     } else if (props.account.type === 'bedrock') {
       const currentCredentials = (props.account.credentials as Record<string, unknown>) || {}

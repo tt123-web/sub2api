@@ -14,6 +14,7 @@ import (
 	"time"
 
 	httppool "github.com/Wei-Shaw/sub2api/internal/pkg/httpclient"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/kiro"
 	openaipkg "github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
@@ -104,6 +105,11 @@ type antigravityUsageCache struct {
 	timestamp time.Time
 }
 
+type kiroUsageCache struct {
+	usageInfo *UsageInfo
+	timestamp time.Time
+}
+
 const (
 	apiCacheTTL         = 3 * time.Minute
 	apiErrorCacheTTL    = 1 * time.Minute        // 负缓存 TTL：429 等错误缓存 1 分钟
@@ -120,8 +126,10 @@ type UsageCache struct {
 	apiCache          sync.Map           // accountID -> *apiUsageCache
 	windowStatsCache  sync.Map           // accountID -> *windowStatsCache
 	antigravityCache  sync.Map           // accountID -> *antigravityUsageCache
+	kiroCache         sync.Map           // accountID -> *kiroUsageCache
 	apiFlight         singleflight.Group // 防止同一账号的并发请求击穿缓存（Anthropic）
 	antigravityFlight singleflight.Group // 防止同一 Antigravity 账号的并发请求击穿缓存
+	kiroFlight        singleflight.Group // 防止同一 Kiro 账号的并发请求击穿缓存
 	openAIProbeCache  sync.Map           // accountID -> time.Time
 	grokProbeCache    sync.Map           // accountID -> last billing probe attempt
 }
@@ -179,6 +187,14 @@ type AICredit struct {
 	MinimumBalance float64 `json:"minimum_balance,omitempty"`
 }
 
+type KiroUsageInfo struct {
+	DaysUntilReset int                       `json:"days_until_reset"`
+	NextDateReset  *time.Time                `json:"next_date_reset,omitempty"`
+	Subscription   *kiro.UsageSubscription   `json:"subscription,omitempty"`
+	User           *kiro.UsageUser           `json:"user,omitempty"`
+	Breakdown      []kiro.UsageBreakdownItem `json:"usage_breakdown,omitempty"`
+}
+
 // UsageInfo 账号使用量信息
 type UsageInfo struct {
 	Source             string         `json:"source,omitempty"`               // "passive" or "active"
@@ -223,7 +239,8 @@ type UsageInfo struct {
 	AntigravityQuotaDetails map[string]*AntigravityModelDetail `json:"antigravity_quota_details,omitempty"`
 
 	// Antigravity AI Credits 余额
-	AICredits []AICredit `json:"ai_credits,omitempty"`
+	AICredits []AICredit     `json:"ai_credits,omitempty"`
+	KiroUsage *KiroUsageInfo `json:"kiro_usage,omitempty"`
 
 	// Antigravity 废弃模型转发规则 (old_model_id -> new_model_id)
 	ModelForwardingRules map[string]string `json:"model_forwarding_rules,omitempty"`
@@ -391,6 +408,14 @@ func (s *AccountUsageService) getUsageForAccount(ctx context.Context, account *A
 		return usage, err
 	}
 
+	if account.IsKiro() {
+		usage, err := s.getKiroUsage(ctx, account)
+		if err == nil {
+			s.tryClearRecoverableAccountError(ctx, account)
+		}
+		return usage, err
+	}
+
 	// 只有oauth类型账号可以通过API获取usage（有profile scope）
 	if account.CanGetUsage() {
 		var apiResp *ClaudeUsageResponse
@@ -486,6 +511,39 @@ func (s *AccountUsageService) getUsageForAccount(ctx context.Context, account *A
 
 	// API Key账号不支持usage查询
 	return nil, fmt.Errorf("account type %s does not support usage query", account.Type)
+}
+
+func (s *AccountUsageService) getKiroUsage(ctx context.Context, account *Account) (*UsageInfo, error) {
+	if cached, ok := s.cache.kiroCache.Load(account.ID); ok {
+		if cache, ok := cached.(*kiroUsageCache); ok && time.Since(cache.timestamp) < apiCacheTTL {
+			return cache.usageInfo, nil
+		}
+	}
+	result, err, _ := s.cache.kiroFlight.Do(fmt.Sprintf("kiro-usage:%d", account.ID), func() (any, error) {
+		client := kiro.NewClient(kiroCredentialsFromAccount(account), nil)
+		limits, refresh, fetchErr := client.GetUsageLimits(ctx)
+		if fetchErr != nil {
+			return nil, fetchErr
+		}
+		if refresh.Refreshed {
+			persistKiroCredentials(ctx, s.accountRepo, account, refresh.Credentials)
+		}
+		now := time.Now()
+		usage := &UsageInfo{Source: "active", UpdatedAt: &now, KiroUsage: &KiroUsageInfo{
+			DaysUntilReset: limits.DaysUntilReset, NextDateReset: limits.NextDateReset,
+			Subscription: limits.Subscription, User: limits.User, Breakdown: limits.Breakdown,
+		}}
+		s.cache.kiroCache.Store(account.ID, &kiroUsageCache{usageInfo: usage, timestamp: now})
+		return usage, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	usage, ok := result.(*UsageInfo)
+	if !ok {
+		return nil, fmt.Errorf("invalid kiro usage result")
+	}
+	return usage, nil
 }
 
 // GetUsage 获取账号使用量

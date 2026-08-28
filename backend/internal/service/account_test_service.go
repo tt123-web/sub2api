@@ -29,6 +29,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/geminicli"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/kiro"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
@@ -304,6 +305,9 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 	if account.Platform == PlatformAntigravity {
 		return s.routeAntigravityTest(c, account, modelID, prompt)
 	}
+	if account.IsKiro() {
+		return s.testKiroAccountConnection(c, account, modelID)
+	}
 
 	return s.testClaudeAccountConnection(c, account, modelID)
 }
@@ -327,6 +331,50 @@ func (s *AccountTestService) testCNProviderChatCompletionsConnection(c *gin.Cont
 	}
 
 	return s.testOpenAIChatCompletionsConnection(c, account, testModelID, prompt, normalizedBaseURL, authToken)
+}
+
+func (s *AccountTestService) testKiroAccountConnection(c *gin.Context, account *Account, modelID string) error {
+	ctx := c.Request.Context()
+	if strings.TrimSpace(modelID) == "" {
+		modelID = kiro.DefaultHealthModel
+	}
+	if !account.IsModelSupported(modelID) && !kiro.IsKnownModel(modelID) {
+		return s.sendErrorAndEnd(c, fmt.Sprintf("model %s is not supported by this Kiro account", modelID))
+	}
+	client := kiro.NewClient(kiroCredentialsFromAccount(account), nil)
+	refresh, err := client.EnsureAccessToken(ctx)
+	if err != nil {
+		return s.sendErrorAndEnd(c, "Kiro token refresh failed: "+err.Error())
+	}
+	if refresh.Refreshed {
+		persistKiroCredentials(ctx, s.accountRepo, account, refresh.Credentials)
+		client = kiro.NewClient(refresh.Credentials, nil)
+	}
+	req := kiro.Request{Model: account.GetMappedModel(modelID), Messages: []kiro.Message{{Role: "user", Content: json.RawMessage(`"hi"`)}}, Stream: false}
+	if req.Model == "" {
+		req.Model = kiro.MapModel(modelID)
+	}
+	upstreamReq, _, err := client.BuildHTTPRequest(ctx, req)
+	if err != nil {
+		return s.sendErrorAndEnd(c, "Failed to build Kiro request")
+	}
+	proxyURL := ""
+	if account.ProxyID != nil && account.Proxy != nil {
+		proxyURL = account.Proxy.URL()
+	}
+	resp, err := s.httpUpstream.DoWithTLS(upstreamReq, proxyURL, account.ID, account.Concurrency, s.tlsFPProfileService.ResolveTLSProfile(account))
+	if err != nil {
+		return s.sendErrorAndEnd(c, "Kiro request failed: "+err.Error())
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if resp.StatusCode >= 400 {
+		return s.sendErrorAndEnd(c, fmt.Sprintf("Kiro API returned %d: %s", resp.StatusCode, string(body)))
+	}
+	s.sendEvent(c, TestEvent{Type: "test_start", Model: modelID})
+	s.sendEvent(c, TestEvent{Type: "content", Text: kiro.ParseNonStreamingResponse(body).Content})
+	s.sendEvent(c, TestEvent{Type: "test_complete", Success: true})
+	return nil
 }
 
 // testClaudeAccountConnection tests an Anthropic Claude account's connection

@@ -23,6 +23,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/geminicli"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/kiro"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
@@ -115,7 +116,7 @@ type CreateAccountRequest struct {
 	Name                    string         `json:"name" binding:"required"`
 	Notes                   *string        `json:"notes"`
 	Platform                string         `json:"platform" binding:"required"`
-	Type                    string         `json:"type" binding:"required,oneof=oauth setup-token apikey upstream bedrock service_account"`
+	Type                    string         `json:"type" binding:"required,oneof=oauth setup-token apikey upstream bedrock service_account kiro"`
 	Credentials             map[string]any `json:"credentials" binding:"required"`
 	Extra                   map[string]any `json:"extra"`
 	ProxyID                 *int64         `json:"proxy_id"`
@@ -135,7 +136,7 @@ type CreateAccountRequest struct {
 type UpdateAccountRequest struct {
 	Name                    string         `json:"name"`
 	Notes                   *string        `json:"notes"`
-	Type                    string         `json:"type" binding:"omitempty,oneof=oauth setup-token apikey upstream bedrock service_account"`
+	Type                    string         `json:"type" binding:"omitempty,oneof=oauth setup-token apikey upstream bedrock service_account kiro"`
 	Credentials             map[string]any `json:"credentials"`
 	Extra                   map[string]any `json:"extra"`
 	ProxyID                 *int64         `json:"proxy_id"`
@@ -1203,6 +1204,20 @@ func (h *AccountHandler) PreviewFromCRS(c *gin.Context) {
 // refreshSingleAccount refreshes credentials for a single OAuth account.
 // Returns (updatedAccount, warning, error) where warning is used for Antigravity ProjectIDMissing scenario.
 func (h *AccountHandler) refreshSingleAccount(ctx context.Context, account *service.Account) (*service.Account, string, error) {
+	if account.IsKiro() {
+		client := kiro.NewClient(kiroCredentialsForAccount(account), nil)
+		result, err := client.ForceRefreshAccessToken(ctx)
+		if err != nil {
+			return nil, "", err
+		}
+		updated, updateErr := h.adminService.UpdateAccount(ctx, account.ID, &service.UpdateAccountInput{
+			Credentials: kiroCredentialsMap(account, result.Credentials),
+		})
+		if updateErr != nil {
+			return nil, "", fmt.Errorf("failed to update Kiro credentials: %w", updateErr)
+		}
+		return updated, "", nil
+	}
 	if !account.IsOAuth() {
 		return nil, "", infraerrors.BadRequest("NOT_OAUTH", "cannot refresh non-OAuth account")
 	}
@@ -1340,6 +1355,36 @@ func (h *AccountHandler) refreshSingleAccount(ctx context.Context, account *serv
 	h.adminService.EnsureAntigravityPrivacy(ctx, updatedAccount)
 
 	return updatedAccount, "", nil
+}
+
+func kiroCredentialsForAccount(account *service.Account) kiro.Credentials {
+	get := func(key string) string { return account.GetCredential(key) }
+	return kiro.Credentials{
+		UUID: get("uuid"), AccessToken: get("access_token"), RefreshToken: get("refresh_token"),
+		ClientID: get("client_id"), ClientSecret: get("client_secret"), ClientSecretExpiresAt: account.GetCredentialAsInt64("client_secret_expires_at"),
+		AuthMethod: get("auth_method"), ExpiresAt: get("expires_at"), ProfileARN: get("profile_arn"),
+		Region: get("region"),
+	}
+}
+
+func kiroCredentialsMap(account *service.Account, creds kiro.Credentials) map[string]any {
+	out := make(map[string]any, len(account.Credentials)+10)
+	for key, value := range account.Credentials {
+		out[key] = value
+	}
+	updates := map[string]any{
+		"uuid": creds.UUID, "access_token": creds.AccessToken, "refresh_token": creds.RefreshToken,
+		"client_id": creds.ClientID, "client_secret": creds.ClientSecret,
+		"auth_method": creds.AuthMethod, "expires_at": creds.ExpiresAt, "profile_arn": creds.ProfileARN,
+		"region": creds.Region,
+	}
+	for key, value := range updates {
+		out[key] = value
+	}
+	if creds.ClientSecretExpiresAt > 0 {
+		out["client_secret_expires_at"] = creds.ClientSecretExpiresAt
+	}
+	return out
 }
 
 // Refresh handles refreshing account credentials

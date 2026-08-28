@@ -208,7 +208,7 @@
       <!-- Account Type Selection (Anthropic) -->
       <div v-if="form.platform === 'anthropic'">
         <label class="input-label">{{ t('admin.accounts.accountType') }}</label>
-        <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4" data-tour="account-form-type">
+        <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-5" data-tour="account-form-type">
           <button
             type="button"
             @click="accountCategory = 'oauth-based'"
@@ -322,6 +322,32 @@
             <div>
               <span class="block text-sm font-medium text-gray-900 dark:text-white">Vertex</span>
               <span class="text-xs text-gray-500 dark:text-gray-400">Service Account</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            @click="accountCategory = 'kiro'"
+            :class="[
+              'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+              accountCategory === 'kiro'
+                ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/20'
+                : 'border-gray-200 hover:border-teal-300 dark:border-dark-600 dark:hover:border-teal-700'
+            ]"
+          >
+            <div
+              :class="[
+                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+                accountCategory === 'kiro'
+                  ? 'bg-teal-500 text-white'
+                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+              ]"
+            >
+              <Icon name="terminal" size="sm" />
+            </div>
+            <div>
+              <span class="block text-sm font-medium text-gray-900 dark:text-white">Kiro</span>
+              <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.accounts.kiroDesc') }}</span>
             </div>
           </button>
 
@@ -1705,6 +1731,52 @@
           </div>
         </div>
 
+      </div>
+
+      <div
+        v-if="form.platform === 'anthropic' && accountCategory === 'kiro'"
+        class="mt-3 space-y-4 rounded-lg border border-teal-200 bg-teal-50/60 p-4 dark:border-teal-800/40 dark:bg-teal-900/10"
+      >
+        <p class="text-xs text-teal-800 dark:text-teal-200">{{ t('admin.accounts.kiroHint') }}</p>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroAccessToken') }}</label>
+            <input v-model="kiroAccessToken" type="password" class="input font-mono" autocomplete="new-password" required />
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroRefreshToken') }}</label>
+            <input v-model="kiroRefreshToken" type="password" class="input font-mono" autocomplete="new-password" required />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroRegion') }}</label>
+            <input v-model="kiroRegion" type="text" class="input" placeholder="us-east-1" />
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroAuthMethod') }}</label>
+            <select v-model="kiroAuthMethod" class="input">
+              <option value="social">social</option>
+              <option value="builder-id">AWS Builder ID</option>
+              <option value="IdC">IAM Identity Center</option>
+              <option value="oidc">OIDC</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="input-label">{{ t('admin.accounts.kiroProfileArn') }}</label>
+          <input v-model="kiroProfileArn" type="text" class="input font-mono" placeholder="arn:aws:codewhisperer:us-east-1:..." />
+        </div>
+        <div v-if="kiroAuthMethod === 'oidc'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroClientId') }}</label>
+            <input v-model="kiroClientId" type="text" class="input font-mono" />
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.accounts.kiroClientSecret') }}</label>
+            <input v-model="kiroClientSecret" type="password" class="input font-mono" autocomplete="new-password" />
+          </div>
+        </div>
       </div>
 
       <!-- Bedrock credentials (only for Anthropic Bedrock type) -->
@@ -3916,7 +3988,7 @@ interface TempUnschedRuleForm {
 // State
 const step = ref(1)
 const submitting = ref(false)
-const accountCategory = ref<'oauth-based' | 'apikey' | 'bedrock' | 'service_account'>('oauth-based') // UI selection for account category
+const accountCategory = ref<'oauth-based' | 'apikey' | 'bedrock' | 'service_account' | 'kiro'>('oauth-based') // UI selection for account category
 const addMethod = ref<AddMethod>('oauth') // For oauth-based: 'oauth' or 'setup-token'
 const apiKeyBaseUrl = ref('https://api.anthropic.com')
 const apiKeyValue = ref('')
@@ -4154,6 +4226,14 @@ const bedrockSessionToken = ref('')
 const bedrockRegion = ref('us-east-1')
 const bedrockForceGlobal = ref(false)
 const bedrockApiKeyValue = ref('')
+// Kiro credentials (stored under the Anthropic platform with type=kiro)
+const kiroAccessToken = ref('')
+const kiroRefreshToken = ref('')
+const kiroRegion = ref('us-east-1')
+const kiroAuthMethod = ref<'social' | 'builder-id' | 'IdC' | 'oidc'>('social')
+const kiroProfileArn = ref('')
+const kiroClientId = ref('')
+const kiroClientSecret = ref('')
 const vertexServiceAccountFileInput = ref<HTMLInputElement | null>(null)
 const vertexServiceAccountJson = ref('')
 const vertexProjectId = ref('')
@@ -4405,6 +4485,9 @@ const isOAuthFlow = computed(() => {
   if (form.platform === 'anthropic' && accountCategory.value === 'bedrock') {
     return false
   }
+  if (form.platform === 'anthropic' && accountCategory.value === 'kiro') {
+    return false
+  }
   return accountCategory.value === 'oauth-based'
 })
 
@@ -4481,6 +4564,10 @@ watch(
       form.type = 'bedrock' as AccountType
       return
     }
+    if (form.platform === 'anthropic' && category === 'kiro') {
+      form.type = 'kiro'
+      return
+    }
     if ((form.platform === 'gemini' || form.platform === 'anthropic') && category === 'service_account') {
       form.type = 'service_account' as AccountType
     } else if (category === 'oauth-based') {
@@ -4549,6 +4636,13 @@ watch(
     bedrockForceGlobal.value = false
     bedrockAuthMode.value = 'sigv4'
     bedrockApiKeyValue.value = ''
+    kiroAccessToken.value = ''
+    kiroRefreshToken.value = ''
+    kiroRegion.value = 'us-east-1'
+    kiroAuthMethod.value = 'social'
+    kiroProfileArn.value = ''
+    kiroClientId.value = ''
+    kiroClientSecret.value = ''
     vertexServiceAccountJson.value = ''
     vertexProjectId.value = ''
     vertexClientEmail.value = ''
@@ -4953,6 +5047,13 @@ const resetForm = () => {
   apiProtocol.value = 'chat_completions'
   apiKeyBaseUrl.value = 'https://api.anthropic.com'
   apiKeyValue.value = ''
+  kiroAccessToken.value = ''
+  kiroRefreshToken.value = ''
+  kiroRegion.value = 'us-east-1'
+  kiroAuthMethod.value = 'social'
+  kiroProfileArn.value = ''
+  kiroClientId.value = ''
+  kiroClientSecret.value = ''
   upstreamBillingAutoProbeEnabled.value = true
   editQuotaLimit.value = null
   editQuotaDailyLimit.value = null
@@ -5324,6 +5425,34 @@ const handleSubmit = async () => {
     applyInterceptWarmup(credentials, interceptWarmupRequests.value, 'create')
 
     await createAccountAndFinish('anthropic', 'bedrock' as AccountType, credentials)
+    return
+  }
+
+  // Kiro credentials are kept as an Anthropic account subtype.
+  if (form.platform === 'anthropic' && accountCategory.value === 'kiro') {
+    if (!form.name.trim()) {
+      appStore.showError(t('admin.accounts.pleaseEnterAccountName'))
+      return
+    }
+    const accessToken = kiroAccessToken.value.trim()
+    const refreshToken = kiroRefreshToken.value.trim()
+    if (!accessToken || !refreshToken) {
+      appStore.showError(t('admin.accounts.kiroTokensRequired'))
+      return
+    }
+    const credentials: Record<string, unknown> = {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      region: kiroRegion.value.trim() || 'us-east-1',
+      auth_method: kiroAuthMethod.value
+    }
+    if (kiroProfileArn.value.trim()) credentials.profile_arn = kiroProfileArn.value.trim()
+    if (kiroClientId.value.trim()) credentials.client_id = kiroClientId.value.trim()
+    if (kiroClientSecret.value.trim()) credentials.client_secret = kiroClientSecret.value.trim()
+    const modelMapping = buildModelMappingObject('mapping', [], modelMappings.value)
+    if (modelMapping) credentials.model_mapping = modelMapping
+    applyInterceptWarmup(credentials, interceptWarmupRequests.value, 'create')
+    await createAccountAndFinish('anthropic', 'kiro', credentials)
     return
   }
 

@@ -20,6 +20,7 @@ import (
 	"unsafe"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/kiro"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
@@ -1233,6 +1234,16 @@ func (s *GatewayService) GetAccessToken(ctx context.Context, account *Account) (
 		return apiKey, "apikey", nil
 	case AccountTypeBedrock:
 		return "", "bedrock", nil // Bedrock 使用 SigV4 签名或 API Key，由 forwardBedrock 处理
+	case AccountTypeKiro:
+		client := kiro.NewClient(kiroCredentialsFromAccount(account), nil)
+		refresh, err := client.EnsureAccessToken(ctx)
+		if err != nil {
+			return "", "", err
+		}
+		if refresh.Refreshed {
+			persistKiroCredentials(ctx, s.accountRepo, account, refresh.Credentials)
+		}
+		return refresh.Credentials.AccessToken, "kiro", nil
 	case AccountTypeServiceAccount:
 		if account.Platform != PlatformAnthropic {
 			return "", "", fmt.Errorf("unsupported service account platform: %s", account.Platform)

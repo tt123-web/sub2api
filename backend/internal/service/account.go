@@ -15,6 +15,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/kiro"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 )
@@ -621,6 +622,9 @@ func (a *Account) resolveModelMapping(rawMapping map[string]any) map[string]stri
 		if a.Platform == domain.PlatformGrok {
 			return xai.DefaultModelMapping()
 		}
+		if a.IsKiro() {
+			return copyKiroModelMapping()
+		}
 		// Bedrock 默认映射由 forwardBedrock 统一处理（需配合 region prefix 调整）
 		return nil
 	}
@@ -631,6 +635,9 @@ func (a *Account) resolveModelMapping(rawMapping map[string]any) map[string]stri
 		}
 		if a.Platform == domain.PlatformGrok {
 			return xai.DefaultModelMapping()
+		}
+		if a.IsKiro() {
+			return copyKiroModelMapping()
 		}
 		return nil
 	}
@@ -655,6 +662,9 @@ func (a *Account) resolveModelMapping(rawMapping map[string]any) map[string]stri
 			})
 			applyAntigravityGemini31ProAliases(result)
 		}
+		if a.IsKiro() {
+			ensureKiroDefaultMappings(result)
+		}
 		return result
 	}
 
@@ -665,7 +675,27 @@ func (a *Account) resolveModelMapping(rawMapping map[string]any) map[string]stri
 	if a.Platform == domain.PlatformGrok {
 		return xai.DefaultModelMapping()
 	}
+	if a.IsKiro() {
+		return copyKiroModelMapping()
+	}
 	return nil
+}
+
+func copyKiroModelMapping() map[string]string {
+	result := make(map[string]string, len(kiro.ModelMapping))
+	for model, mapped := range kiro.ModelMapping {
+		result[model] = mapped
+	}
+	return result
+}
+
+func ensureKiroDefaultMappings(mapping map[string]string) {
+	for model, mapped := range kiro.ModelMapping {
+		if _, exists := mapping[model]; exists || mappingHasWildcardForModel(mapping, model) {
+			continue
+		}
+		mapping[model] = mapped
+	}
 }
 
 func mapPtr(m map[string]any) uintptr {
@@ -1248,6 +1278,11 @@ func (a *Account) IsInterceptWarmupEnabled() bool {
 
 func (a *Account) IsBedrock() bool {
 	return a.Platform == PlatformAnthropic && a.Type == AccountTypeBedrock
+}
+
+// IsKiro reports a Kiro account while keeping it under the Anthropic platform.
+func (a *Account) IsKiro() bool {
+	return a != nil && ((a.Platform == PlatformAnthropic && a.Type == AccountTypeKiro) || a.Platform == PlatformKiro)
 }
 
 func (a *Account) IsBedrockAPIKey() bool {
@@ -3177,4 +3212,3 @@ func isValidHeaderName(name string) bool {
 func isValidHeaderValue(value string) bool {
 	return !strings.ContainsAny(value, "\r\n\x00")
 }
-
