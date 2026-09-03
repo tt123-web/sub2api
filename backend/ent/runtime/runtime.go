@@ -10,6 +10,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/announcement"
 	"github.com/Wei-Shaw/sub2api/ent/announcementread"
 	"github.com/Wei-Shaw/sub2api/ent/apikey"
+	"github.com/Wei-Shaw/sub2api/ent/appcalllog"
 	"github.com/Wei-Shaw/sub2api/ent/authidentity"
 	"github.com/Wei-Shaw/sub2api/ent/authidentitychannel"
 	"github.com/Wei-Shaw/sub2api/ent/batchimageevent"
@@ -322,6 +323,42 @@ func init() {
 	announcementreadDescCreatedAt := announcementreadFields[3].Descriptor()
 	// announcementread.DefaultCreatedAt holds the default value on creation for the created_at field.
 	announcementread.DefaultCreatedAt = announcementreadDescCreatedAt.Default.(func() time.Time)
+	appcalllogFields := schema.AppCallLog{}.Fields()
+	_ = appcalllogFields
+	// appcalllogDescUserID is the schema descriptor for user_id field.
+	appcalllogDescUserID := appcalllogFields[0].Descriptor()
+	// appcalllog.DefaultUserID holds the default value on creation for the user_id field.
+	appcalllog.DefaultUserID = appcalllogDescUserID.Default.(string)
+	// appcalllog.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	appcalllog.UserIDValidator = appcalllogDescUserID.Validators[0].(func(string) error)
+	// appcalllogDescRoom is the schema descriptor for room field.
+	appcalllogDescRoom := appcalllogFields[1].Descriptor()
+	// appcalllog.DefaultRoom holds the default value on creation for the room field.
+	appcalllog.DefaultRoom = appcalllogDescRoom.Default.(string)
+	// appcalllog.RoomValidator is a validator for the "room" field. It is called by the builders before save.
+	appcalllog.RoomValidator = appcalllogDescRoom.Validators[0].(func(string) error)
+	// appcalllogDescAction is the schema descriptor for action field.
+	appcalllogDescAction := appcalllogFields[2].Descriptor()
+	// appcalllog.ActionValidator is a validator for the "action" field. It is called by the builders before save.
+	appcalllog.ActionValidator = func() func(string) error {
+		validators := appcalllogDescAction.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(action string) error {
+			for _, fn := range fns {
+				if err := fn(action); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appcalllogDescCreatedAt is the schema descriptor for created_at field.
+	appcalllogDescCreatedAt := appcalllogFields[3].Descriptor()
+	// appcalllog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	appcalllog.DefaultCreatedAt = appcalllogDescCreatedAt.Default.(func() time.Time)
 	authidentityMixin := schema.AuthIdentity{}.Mixin()
 	authidentityMixinFields0 := authidentityMixin[0].Fields()
 	_ = authidentityMixinFields0

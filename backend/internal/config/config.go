@@ -98,8 +98,9 @@ type Config struct {
 	Update                  UpdateConfig                  `mapstructure:"update"`
 	Idempotency             IdempotencyConfig             `mapstructure:"idempotency"`
 	BatchImage              BatchImageConfig              `mapstructure:"batch_image"`
-		PandaLicense            PandaLicenseConfig            `mapstructure:"panda_license"`
-		GameRunReport           GameRunReportConfig           `mapstructure:"game_run_report"`
+	PandaLicense            PandaLicenseConfig            `mapstructure:"panda_license"`
+	GameRunReport           GameRunReportConfig           `mapstructure:"game_run_report"`
+	Mqpk                    MqpkConfig                    `mapstructure:"mqpk"`
 	ImageStorage            ImageStorageConfig            `mapstructure:"image_storage"`
 }
 
@@ -113,7 +114,6 @@ type PandaLicenseConfig struct {
 type GameRunReportConfig struct {
 	ServiceToken string `mapstructure:"service_token"`
 }
-
 
 type LogConfig struct {
 	Level           string            `mapstructure:"level"`
@@ -2192,6 +2192,9 @@ func setDefaults() {
 
 	// Registered with empty defaults so AutomaticEnv can reach PANDA_LICENSE_* env vars.
 	viper.SetDefault("panda_license.service_token", "")
+	viper.SetDefault("mqpk.base_url", "http://127.0.0.1:8080")
+	viper.SetDefault("mqpk.timeout_seconds", 10)
+	viper.SetDefault("mqpk.app_access_token", "")
 	viper.SetDefault("panda_license.trial_seconds_per_day", 0)
 	viper.SetDefault("panda_license.trial_delay_seconds", 0)
 	viper.SetDefault("panda_license.online_ttl_seconds", 0)

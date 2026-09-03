@@ -74,6 +74,7 @@ func RegisterAdminRoutes(
 		registerPromoCodeRoutes(admin, h)
 		registerPandaLicenseRoutes(admin, h)
 		registerGameRunReportRoutes(admin, h)
+		RegisterStatsRoutes(admin, h)
 
 		// 系统设置
 		registerSettingsRoutes(admin, h)
@@ -136,6 +137,7 @@ func registerPandaLicenseRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	licenses := admin.Group("/panda-licenses")
 	licenses.GET("", h.Admin.PandaLicense.List)
 	licenses.GET("/logs", h.Admin.PandaLicense.Logs)
+	licenses.DELETE("/logs", h.Admin.PandaLicense.ClearLogs)
 	licenses.GET("/:id/audits", h.Admin.PandaLicense.Audits)
 	licenses.POST("/:id/approve", h.Admin.PandaLicense.Approve)
 	licenses.POST("/:id/unapprove", h.Admin.PandaLicense.Unapprove)
@@ -144,6 +146,7 @@ func registerPandaLicenseRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	licenses.POST("/:id/reset-usage", h.Admin.PandaLicense.ResetUsage)
 	licenses.PUT("/:id/note", h.Admin.PandaLicense.SetNote)
 	licenses.POST("/:id/reissue", h.Admin.PandaLicense.Reissue)
+	licenses.DELETE("/:id", h.Admin.PandaLicense.Delete)
 }
 
 func registerPromptAuditRoutes(admin *gin.RouterGroup, h *handler.Handlers) {

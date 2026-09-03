@@ -769,8 +769,10 @@ const adminNavItems = computed((): NavItem[] => {
     },
     { path: '/admin/subscriptions', label: t('nav.subscriptions'), icon: CreditCardIcon, hideInSimpleMode: true },
     { path: '/admin/accounts', label: t('nav.accounts'), icon: GlobeIcon },
+    { path: '/admin/main-accounts', label: t('nav.mainAccounts'), icon: GlobeIcon },
     { path: '/admin/panda-licenses', label: t('nav.pandaLicenses'), icon: KeyIcon },
     { path: '/admin/game-run-reports', label: t('nav.gameRunReports'), icon: ChartIcon },
+    { path: '/admin/app-call-stats', label: t('nav.appCallStats'), icon: ChartIcon },
     { path: '/admin/announcements', label: t('nav.announcements'), icon: BellIcon },
     { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
     {

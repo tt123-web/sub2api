@@ -132,6 +132,7 @@ func registerRoutes(
 	routes.RegisterPaymentRoutes(v1, h.Payment, h.PaymentWebhook, h.Admin.Payment, jwtAuth, adminAuth, auditLog, settingService, panelRateLimiter)
 	routes.RegisterPandaLicenseInternalRoutes(v1, h.PandaLicense, middleware2.PandaServiceAuth(cfg))
 	routes.RegisterGameRunReportInternalRoutes(v1, h.GameRunReport, middleware2.PandaServiceAuth(cfg))
+	routes.RegisterAppCallLogRoutes(r, h, middleware2.MqpkAppAuth(cfg))
 
 	handler.RegisterPageRoutes(v1, cfg.Pricing.DataDir, gin.HandlerFunc(jwtAuth), gin.HandlerFunc(adminAuth), settingService)
 }

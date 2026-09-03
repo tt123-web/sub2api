@@ -452,6 +452,31 @@ func (r *pandaLicenseRepository) Reissue(ctx context.Context, licenseID, keyHash
 	})
 }
 
+func (r *pandaLicenseRepository) Delete(ctx context.Context, licenseID string, actorUserID int64, now time.Time) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var exists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM panda_licenses WHERE license_id = $1)`, licenseID).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return service.ErrPandaLicenseNotFound
+	}
+	if err := insertPandaAudit(ctx, tx, licenseID, &actorUserID, "delete", map[string]any{}, now); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM panda_licenses WHERE license_id = $1`, licenseID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (r *pandaLicenseRepository) Import(ctx context.Context, records []service.PandaLicenseImportRecord, source string, now time.Time) (service.PandaLicenseImportResult, error) {
 	result := service.PandaLicenseImportResult{}
 	if len(records) == 0 {

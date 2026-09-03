@@ -41,6 +41,14 @@ func (h *PandaLicenseHandler) Logs(c *gin.Context) {
 	response.Paginated(c, items, result.Total, result.Page, result.PageSize)
 }
 
+func (h *PandaLicenseHandler) ClearLogs(c *gin.Context) {
+	deleted, err := h.service.ClearLogs(c.Request.Context())
+	if response.ErrorFrom(c, err) {
+		return
+	}
+	response.Success(c, gin.H{"deleted": deleted})
+}
+
 func parsePandaLogTime(value string) (*time.Time, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {

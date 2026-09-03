@@ -912,6 +912,7 @@ var ProviderSet = wire.NewSet(
 	ProvideChannelMonitorV2Aggregator,
 	NewChannelMonitorRequestTemplateService,
 	ProvideUserPlatformQuotaUsageFlusher,
+	ProvideAppCallLogService,
 )
 
 // ProvideUserPlatformQuotaUsageFlusher 创建并启动 UserPlatformQuotaUsageFlusher。
@@ -1003,4 +1004,10 @@ func ProvideChannelMonitorV2Aggregator(repo ChannelMonitorV2Repository, db *sql.
 	}
 	aggregator.Start()
 	return aggregator
+}
+
+// ProvideAppCallLogService creates the mqpk app call/statistics service.
+func ProvideAppCallLogService(repo AppCallLogRepository, cfg *config.Config) *AppCallLogService {
+	client := NewMqpkHTTPClient(cfg.Mqpk.BaseURL, cfg.Mqpk.TimeoutSeconds)
+	return NewAppCallLogService(repo, client, cfg.Timezone)
 }

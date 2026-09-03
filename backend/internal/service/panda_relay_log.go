@@ -108,6 +108,10 @@ func (s *PandaLicenseService) ListLogs(
 	return s.repo.ListLogs(ctx, params, filter)
 }
 
+func (s *PandaLicenseService) ClearLogs(ctx context.Context) (int64, error) {
+	return s.repo.ClearLogs(ctx)
+}
+
 func normalizePandaRelayLog(input PandaRelayLogInput, now time.Time) (PandaRelayLog, error) {
 	eventID := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(input.EventID), "-", ""))
 	if len(eventID) != 32 {

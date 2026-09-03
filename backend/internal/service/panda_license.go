@@ -166,9 +166,11 @@ type PandaLicenseRepository interface {
 	SetNote(ctx context.Context, licenseID, note string, actorUserID int64, now time.Time) (*PandaLicense, error)
 	ResetUsage(ctx context.Context, licenseID string, actorUserID int64, today, now time.Time) (*PandaLicense, error)
 	Reissue(ctx context.Context, licenseID, keyHash string, actorUserID int64, now time.Time) (*PandaLicense, error)
+	Delete(ctx context.Context, licenseID string, actorUserID int64, now time.Time) error
 	Import(ctx context.Context, records []PandaLicenseImportRecord, source string, now time.Time) (PandaLicenseImportResult, error)
 	IngestLogs(ctx context.Context, items []PandaRelayLog, retentionBefore time.Time) (int, error)
 	ListLogs(ctx context.Context, params pagination.PaginationParams, filter PandaRelayLogFilter) ([]PandaRelayLog, *pagination.PaginationResult, error)
+	ClearLogs(ctx context.Context) (int64, error)
 }
 
 type PandaLicenseService struct {
@@ -373,6 +375,10 @@ func (s *PandaLicenseService) Reissue(ctx context.Context, licenseID string, act
 		return nil, err
 	}
 	return &PandaLicenseIssue{Status: s.status(item, now), LicenseKey: key}, nil
+}
+
+func (s *PandaLicenseService) Delete(ctx context.Context, licenseID string, actorUserID int64) error {
+	return s.repo.Delete(ctx, normalizePandaLicenseID(licenseID), actorUserID, timezone.Now())
 }
 
 func (s *PandaLicenseService) Import(ctx context.Context, records []PandaLicenseImportRecord, source string) (PandaLicenseImportResult, error) {

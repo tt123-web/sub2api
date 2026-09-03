@@ -2,7 +2,8 @@
   <AppLayout>
     <TablePageLayout>
       <template #actions>
-        <div class="inline-flex w-fit rounded-md border border-gray-200 bg-white p-1 dark:border-dark-700 dark:bg-dark-800" role="tablist">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex w-fit rounded-md border border-gray-200 bg-white p-1 dark:border-dark-700 dark:bg-dark-800" role="tablist">
           <button
             v-for="tab in tabs"
             :key="tab.value"
@@ -18,6 +19,18 @@
             @click="switchTab(tab.value)"
           >
             {{ tab.label }}
+          </button>
+          </div>
+          <button
+            v-if="activeTab === 'logs'"
+            type="button"
+            class="btn btn-danger"
+            :title="t('admin.pandaLicenses.clearLogs')"
+            :disabled="logsLoading || clearingLogs"
+            @click="clearLogs"
+          >
+            <Icon name="trash" size="md" />
+            <span class="hidden sm:inline">{{ t('admin.pandaLicenses.clearLogs') }}</span>
           </button>
         </div>
       </template>
@@ -136,7 +149,7 @@
 
           <template #cell-client_type="{ row }">
             <span :class="['badge', row.client_type === 'blackjack_desktop' ? 'badge-info' : 'badge-gray']">
-              {{ row.client_type === 'blackjack_desktop' ? 'PP 平台' : '熊猫平台' }}
+              {{ row.client_type === 'blackjack_desktop' ? t('admin.pandaLicenses.clientTypes.blackjackDesktop') : t('admin.pandaLicenses.clientTypes.pandaRelay') }}
             </span>
           </template>
 
@@ -256,6 +269,14 @@
               >
                 <Icon name="clock" size="sm" />
               </button>
+              <button
+                type="button"
+                class="action-icon text-red-600 hover:text-red-700"
+                :title="t('admin.pandaLicenses.delete')"
+                @click="openAction('delete', row)"
+              >
+                <Icon name="trash" size="sm" />
+              </button>
             </div>
           </template>
         </DataTable>
@@ -345,7 +366,7 @@
       :title="pendingActionTitle"
       :message="pendingActionMessage"
       :confirm-text="pendingActionTitle"
-      :danger="pendingAction?.name === 'disable' || pendingAction?.name === 'reissue'"
+      :danger="pendingAction?.name === 'disable' || pendingAction?.name === 'reissue' || pendingAction?.name === 'delete'"
       @confirm="confirmAction"
       @cancel="pendingAction = null"
     />
@@ -487,7 +508,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 
-type ActionName = 'approve' | 'unapprove' | 'disable' | 'enable' | 'resetUsage' | 'reissue'
+type ActionName = 'approve' | 'unapprove' | 'disable' | 'enable' | 'resetUsage' | 'reissue' | 'delete'
 type PendingAction = { name: ActionName; license: PandaLicense }
 type ActiveTab = 'licenses' | 'logs'
 type LogLevel = PandaRelayLog['level']
@@ -517,6 +538,7 @@ const noteValue = ref('')
 const noteSaving = ref(false)
 const logs = ref<PandaRelayLog[]>([])
 const logsLoading = ref(false)
+const clearingLogs = ref(false)
 const logSearch = ref('')
 const logFilters = reactive({ tenantId: '', level: '', from: '', to: '' })
 const logPagination = reactive({ page: 1, pageSize: getPersistedPageSize(), total: 0 })
@@ -538,9 +560,9 @@ const logLevelOptions = computed(() => [
   { value: 'debug', label: t('admin.pandaLicenses.logLevels.debug') }
 ])
 const clientTypeOptions = computed(() => [
-  { value: '', label: '全部客户端' },
-  { value: 'panda_relay', label: '熊猫平台' },
-  { value: 'blackjack_desktop', label: 'PP 平台' }
+  { value: '', label: t('admin.pandaLicenses.allClientTypes') },
+  { value: 'panda_relay', label: t('admin.pandaLicenses.clientTypes.pandaRelay') },
+  { value: 'blackjack_desktop', label: t('admin.pandaLicenses.clientTypes.blackjackDesktop') }
 ])
 const authorizationOptions = computed(() => [
   { value: '', label: t('admin.pandaLicenses.allAuthorization') },
@@ -560,7 +582,7 @@ const presenceOptions = computed(() => [
 
 const columns = computed<Column[]>(() => [
   { key: 'license_id', label: t('admin.pandaLicenses.licenseId'), sortable: true },
-  { key: 'client_type', label: '客户端' },
+  { key: 'client_type', label: t('admin.pandaLicenses.clientType') },
   { key: 'tenant_id', label: t('admin.pandaLicenses.tenant'), sortable: true },
   { key: 'device_suffix', label: t('admin.pandaLicenses.device') },
   { key: 'note', label: t('admin.pandaLicenses.note') },
@@ -591,7 +613,8 @@ const actionTranslation = (prefix: 'confirm' | 'title', name: ActionName) => {
     disable: 'disable',
     enable: 'enable',
     resetUsage: 'resetUsage',
-    reissue: 'reissue'
+    reissue: 'reissue',
+    delete: 'delete'
   }
   const key = prefix === 'confirm'
     ? `admin.pandaLicenses.confirm${titleKeys[name][0].toUpperCase()}${titleKeys[name].slice(1)}`
@@ -731,6 +754,21 @@ async function loadLogs(silent = false) {
   }
 }
 
+async function clearLogs() {
+  if (clearingLogs.value || !window.confirm(t('admin.pandaLicenses.confirmClearLogs'))) return
+  clearingLogs.value = true
+  try {
+    const result = await pandaLicensesAPI.clearLogs()
+    appStore.showSuccess(t('admin.pandaLicenses.logsCleared', { count: result.deleted }))
+    logPagination.page = 1
+    await loadLogs()
+  } catch (error: any) {
+    appStore.showError(error?.message || t('admin.pandaLicenses.clearLogsFailed'))
+  } finally {
+    clearingLogs.value = false
+  }
+}
+
 function handleLogSearch() {
   logPagination.page = 1
   void loadLogs()
@@ -836,7 +874,11 @@ async function confirmAction() {
       showReissuedKey.value = true
       keyCopied.value = false
     } else {
-      await pandaLicensesAPI[action.name](action.license.license_id)
+      if (action.name === 'delete') {
+        await pandaLicensesAPI.remove(action.license.license_id)
+      } else {
+        await pandaLicensesAPI[action.name](action.license.license_id)
+      }
     }
     appStore.showSuccess(t('admin.pandaLicenses.actionSucceeded'))
     await loadLicenses(true)

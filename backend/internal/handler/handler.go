@@ -43,6 +43,7 @@ type AdminHandlers struct {
 	Affiliate              *admin.AffiliateHandler
 	PandaLicense           *admin.PandaLicenseHandler
 	GameRunReport          *admin.GameRunReportHandler
+	Stats                  *admin.StatsHandler
 	Compliance             *admin.ComplianceHandler
 	AuditLog               *admin.AuditLogHandler
 }
@@ -72,6 +73,7 @@ type Handlers struct {
 	BatchImage       *BatchImageHandler
 	PandaLicense     *PandaLicenseHandler
 	GameRunReport    *GameRunReportHandler
+	AppCallLog       *AppCallLogHandler
 }
 
 // BuildInfo contains build-time information

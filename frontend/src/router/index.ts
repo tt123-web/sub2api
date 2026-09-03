@@ -525,6 +525,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/main-accounts',
+    name: 'AdminMainAccounts',
+    component: () => import('@/views/admin/MainAccountsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Main Accounts',
+      titleKey: 'admin.mainAccounts.title',
+      descriptionKey: 'admin.mainAccounts.description'
+    }
+  },
+  {
     path: '/admin/panda-licenses',
     name: 'AdminPandaLicenses',
     component: () => import('@/views/admin/PandaLicensesView.vue'),
@@ -546,6 +558,18 @@ const routes: RouteRecordRaw[] = [
       title: 'Game Stop Records',
       titleKey: 'admin.gameRunReports.title',
       descriptionKey: 'admin.gameRunReports.description'
+    }
+  },
+  {
+    path: '/admin/app-call-stats',
+    name: 'AdminAppCallStats',
+    component: () => import('@/views/admin/AppCallStatsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'App Call Stats',
+      titleKey: 'admin.appCallStats.title',
+      descriptionKey: 'admin.appCallStats.description'
     }
   },
   {

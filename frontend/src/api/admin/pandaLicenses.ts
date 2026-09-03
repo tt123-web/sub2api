@@ -104,6 +104,11 @@ export async function logs(
   return data
 }
 
+export async function clearLogs(): Promise<{ deleted: number }> {
+  const { data } = await apiClient.delete<{ deleted: number }>('/admin/panda-licenses/logs')
+  return data
+}
+
 async function action(id: string, name: string): Promise<PandaLicense> {
   const { data } = await apiClient.post<PandaLicense>(
     `/admin/panda-licenses/${encodeURIComponent(id)}/${name}`
@@ -116,6 +121,10 @@ export const unapprove = (id: string) => action(id, 'unapprove')
 export const disable = (id: string) => action(id, 'disable')
 export const enable = (id: string) => action(id, 'enable')
 export const resetUsage = (id: string) => action(id, 'reset-usage')
+
+export async function remove(id: string): Promise<void> {
+  await apiClient.delete(`/admin/panda-licenses/${encodeURIComponent(id)}`)
+}
 
 export async function updateNote(id: string, note: string): Promise<PandaLicense> {
   const { data } = await apiClient.put<PandaLicense>(
@@ -147,11 +156,13 @@ export async function audits(
 export default {
   list,
   logs,
+  clearLogs,
   approve,
   unapprove,
   disable,
   enable,
   resetUsage,
+  remove,
   updateNote,
   reissue,
   audits

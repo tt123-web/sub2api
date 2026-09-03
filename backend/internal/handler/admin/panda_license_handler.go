@@ -34,6 +34,7 @@ func (h *PandaLicenseHandler) List(c *gin.Context) {
 		Authorization: c.Query("authorization"),
 		State:         c.Query("state"),
 		Presence:      c.Query("presence"),
+		ClientType:    c.Query("client_type"),
 	})
 	if response.ErrorFrom(c, err) {
 		return
@@ -47,6 +48,13 @@ func (h *PandaLicenseHandler) Approve(c *gin.Context) {
 
 func (h *PandaLicenseHandler) Unapprove(c *gin.Context) {
 	h.setVerified(c, false)
+}
+
+func (h *PandaLicenseHandler) Delete(c *gin.Context) {
+	if err := h.service.Delete(c.Request.Context(), c.Param("id"), pandaAdminActorID(c)); response.ErrorFrom(c, err) {
+		return
+	}
+	response.Success(c, gin.H{"deleted": true})
 }
 
 func (h *PandaLicenseHandler) Disable(c *gin.Context) {

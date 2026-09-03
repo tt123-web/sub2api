@@ -352,6 +352,37 @@ var (
 			},
 		},
 	}
+	// AppCallLogsColumns holds the columns for the "app_call_logs" table.
+	AppCallLogsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "user_id", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "room", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "action", Type: field.TypeString, Size: 32},
+		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+	}
+	// AppCallLogsTable holds the schema information for the "app_call_logs" table.
+	AppCallLogsTable = &schema.Table{
+		Name:       "app_call_logs",
+		Columns:    AppCallLogsColumns,
+		PrimaryKey: []*schema.Column{AppCallLogsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "appcalllog_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AppCallLogsColumns[1], AppCallLogsColumns[4]},
+			},
+			{
+				Name:    "appcalllog_room_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AppCallLogsColumns[2], AppCallLogsColumns[4]},
+			},
+			{
+				Name:    "appcalllog_action_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AppCallLogsColumns[3], AppCallLogsColumns[4]},
+			},
+		},
+	}
 	// AuthIdentitiesColumns holds the columns for the "auth_identities" table.
 	AuthIdentitiesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -2088,6 +2119,7 @@ var (
 		AccountGroupsTable,
 		AnnouncementsTable,
 		AnnouncementReadsTable,
+		AppCallLogsTable,
 		AuthIdentitiesTable,
 		AuthIdentityChannelsTable,
 		BatchImageEventsTable,
@@ -2148,6 +2180,9 @@ func init() {
 	AnnouncementReadsTable.ForeignKeys[1].RefTable = UsersTable
 	AnnouncementReadsTable.Annotation = &entsql.Annotation{
 		Table: "announcement_reads",
+	}
+	AppCallLogsTable.Annotation = &entsql.Annotation{
+		Table: "app_call_logs",
 	}
 	AuthIdentitiesTable.ForeignKeys[0].RefTable = UsersTable
 	AuthIdentitiesTable.Annotation = &entsql.Annotation{

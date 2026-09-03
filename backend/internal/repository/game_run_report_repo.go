@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -26,8 +27,15 @@ func NewGameRunReportRepository(db *sql.DB) service.GameRunReportRepository {
 func (r *gameRunReportRepository) Create(
 	ctx context.Context,
 	report service.GameRunReport,
+	retentionBefore time.Time,
 ) (bool, error) {
-	result, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	result, err := tx.ExecContext(ctx, `
 		INSERT INTO game_run_reports (
 			report_id, game_name, stop_type, stop_reason, turnover,
 			balance, rounds, reported_at, received_at
@@ -46,8 +54,18 @@ func (r *gameRunReportRepository) Create(
 	if err != nil {
 		return false, err
 	}
+	if _, err := tx.ExecContext(
+		ctx,
+		`DELETE FROM game_run_reports WHERE received_at < $1`,
+		retentionBefore,
+	); err != nil {
+		return false, err
+	}
 	rows, err := result.RowsAffected()
 	if err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
 		return false, err
 	}
 	return rows > 0, nil

@@ -122,6 +122,14 @@ func (r *pandaLicenseRepository) ListLogs(
 	}, nil
 }
 
+func (r *pandaLicenseRepository) ClearLogs(ctx context.Context) (int64, error) {
+	result, err := r.db.ExecContext(ctx, `DELETE FROM panda_relay_logs`)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 func scanPandaRelayLog(scanner pandaRowScanner) (service.PandaRelayLog, error) {
 	var item service.PandaRelayLog
 	var contextData []byte

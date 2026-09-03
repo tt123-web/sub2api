@@ -1190,3 +1190,13 @@ image_storage:
   presign_expiry_hours: 24
   # 当上游返回的是图片 url 时，下载该图片再转存的字节上限（默认 32MB）
   max_download_bytes: 33554432
+
+# =============================================================================
+# MQPK (App call records and game statistics)
+# =============================================================================
+# base_url points at the mqpk inject server. It normally runs on the same host.
+# app_access_token is optional. Leave it empty to keep the current app protocol.
+mqpk:
+  base_url: "http://127.0.0.1:8080"
+  timeout_seconds: 10
+  app_access_token: ""

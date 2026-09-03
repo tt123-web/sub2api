@@ -47,6 +47,7 @@ func ProvideAdminHandlers(
 	affiliateHandler *admin.AffiliateHandler,
 	pandaLicenseHandler *admin.PandaLicenseHandler,
 	gameRunReportHandler *admin.GameRunReportHandler,
+	statsHandler *admin.StatsHandler,
 	complianceHandler *admin.ComplianceHandler,
 	auditLogHandler *admin.AuditLogHandler,
 	upstreamBillingProbe *service.UpstreamBillingProbeService,
@@ -91,6 +92,7 @@ func ProvideAdminHandlers(
 		Affiliate:              affiliateHandler,
 		PandaLicense:           pandaLicenseHandler,
 		GameRunReport:          gameRunReportHandler,
+		Stats:                  statsHandler,
 		Compliance:             complianceHandler,
 		AuditLog:               auditLogHandler,
 	}
@@ -198,6 +200,7 @@ func ProvideHandlers(
 	batchImageHandler *BatchImageHandler,
 	pandaLicenseHandler *PandaLicenseHandler,
 	gameRunReportHandler *GameRunReportHandler,
+	appCallLogHandler *AppCallLogHandler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 ) *Handlers {
@@ -225,6 +228,7 @@ func ProvideHandlers(
 		BatchImage:       batchImageHandler,
 		PandaLicense:     pandaLicenseHandler,
 		GameRunReport:    gameRunReportHandler,
+		AppCallLog:       appCallLogHandler,
 	}
 }
 
@@ -288,6 +292,7 @@ var ProviderSet = wire.NewSet(
 	admin.NewAffiliateHandler,
 	admin.NewPandaLicenseHandler,
 	admin.NewGameRunReportHandler,
+	admin.NewStatsHandler,
 	admin.NewComplianceHandler,
 	admin.NewAuditLogHandler,
 

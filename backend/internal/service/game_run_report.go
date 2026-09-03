@@ -14,6 +14,7 @@ import (
 const (
 	GameRunStopTypeManual   = "manual"
 	GameRunStopTypeAbnormal = "abnormal"
+	gameRunReportRetention  = 3 * 24 * time.Hour
 )
 
 type GameRunReport struct {
@@ -48,7 +49,7 @@ type GameRunReportFilter struct {
 }
 
 type GameRunReportRepository interface {
-	Create(ctx context.Context, report GameRunReport) (bool, error)
+	Create(ctx context.Context, report GameRunReport, retentionBefore time.Time) (bool, error)
 	List(
 		ctx context.Context,
 		params pagination.PaginationParams,
@@ -125,6 +126,7 @@ func (s *GameRunReportService) Record(
 		)
 	}
 
+	receivedAt := time.Now().UTC()
 	return s.repo.Create(ctx, GameRunReport{
 		ReportID:   input.ReportID,
 		GameName:   input.GameName,
@@ -134,8 +136,8 @@ func (s *GameRunReportService) Record(
 		Balance:    input.Balance,
 		Rounds:     input.Rounds,
 		ReportedAt: input.ReportedAt.UTC(),
-		ReceivedAt: time.Now().UTC(),
-	})
+		ReceivedAt: receivedAt,
+	}, receivedAt.Add(-gameRunReportRetention))
 }
 
 func (s *GameRunReportService) List(
