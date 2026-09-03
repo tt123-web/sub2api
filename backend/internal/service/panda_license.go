@@ -23,6 +23,7 @@ const (
 	defaultPandaOnlineTTL    = 15
 	PandaClientTypeRelay     = "panda_relay"
 	PandaClientTypeBlackjack = "blackjack_desktop"
+	PandaClientTypeNewApp    = "new_app"
 )
 
 var (
@@ -155,7 +156,7 @@ type PandaLicenseImportResult struct {
 
 type PandaLicenseRepository interface {
 	Apply(context.Context, PandaLicenseApplyParams) (*PandaLicense, error)
-	Activate(ctx context.Context, keyHash, deviceID string, today, now time.Time) (*PandaLicense, error)
+	Activate(ctx context.Context, keyHash, deviceID, clientType string, today, now time.Time) (*PandaLicense, error)
 	Status(ctx context.Context, licenseID string, today, now time.Time) (*PandaLicense, error)
 	Consume(ctx context.Context, licenseID string, keyVersion int, seconds float64, trialSeconds int, today, now time.Time) (*PandaLicense, error)
 	List(ctx context.Context, params pagination.PaginationParams, filter PandaLicenseListFilter) ([]PandaLicense, *pagination.PaginationResult, error)
@@ -227,6 +228,7 @@ func (s *PandaLicenseService) ApplyForClient(ctx context.Context, deviceID, curr
 	}
 	now := timezone.Now()
 	item, err := s.repo.Apply(ctx, PandaLicenseApplyParams{
+		ClientType:     clientType,
 		DeviceID:       deviceID,
 		CurrentKeyHash: hashPandaLicenseKey(strings.TrimSpace(currentKey)),
 		NewLicenseID:   licenseID,
@@ -242,6 +244,11 @@ func (s *PandaLicenseService) ApplyForClient(ctx context.Context, deviceID, curr
 }
 
 func (s *PandaLicenseService) Activate(ctx context.Context, key, deviceID string) (*PandaLicenseStatus, error) {
+	return s.ActivateForClient(ctx, key, deviceID, PandaClientTypeRelay)
+}
+
+func (s *PandaLicenseService) ActivateForClient(ctx context.Context, key, deviceID, clientType string) (*PandaLicenseStatus, error) {
+	clientType = normalizePandaClientType(clientType)
 	deviceID, err := normalizePandaDeviceID(deviceID)
 	if err != nil {
 		return nil, err
@@ -251,7 +258,7 @@ func (s *PandaLicenseService) Activate(ctx context.Context, key, deviceID string
 		return nil, ErrPandaLicenseInvalidKey
 	}
 	now := timezone.Now()
-	item, err := s.repo.Activate(ctx, hashPandaLicenseKey(key), deviceID, timezone.Today(), now)
+	item, err := s.repo.Activate(ctx, hashPandaLicenseKey(key), deviceID, clientType, timezone.Today(), now)
 	if err != nil {
 		return nil, err
 	}
@@ -431,9 +438,11 @@ func (s *PandaLicenseService) status(item *PandaLicense, now time.Time) PandaLic
 }
 
 func normalizePandaClientType(value string) string {
-	switch strings.TrimSpace(value) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
 	case PandaClientTypeBlackjack:
 		return PandaClientTypeBlackjack
+	case PandaClientTypeNewApp:
+		return PandaClientTypeNewApp
 	default:
 		return PandaClientTypeRelay
 	}

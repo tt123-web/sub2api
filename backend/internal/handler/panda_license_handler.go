@@ -27,6 +27,7 @@ type pandaLicenseApplyRequest struct {
 type pandaLicenseActivateRequest struct {
 	DeviceID   string `json:"device_id" binding:"required"`
 	LicenseKey string `json:"license_key" binding:"required"`
+	ClientType string `json:"client_type"`
 }
 
 type pandaLicenseStatusRequest struct {
@@ -80,7 +81,7 @@ func (h *PandaLicenseHandler) Activate(c *gin.Context) {
 		response.BadRequest(c, "请求参数无效")
 		return
 	}
-	result, err := h.service.Activate(c.Request.Context(), req.LicenseKey, req.DeviceID)
+	result, err := h.service.ActivateForClient(c.Request.Context(), req.LicenseKey, req.DeviceID, req.ClientType)
 	if response.ErrorFrom(c, err) {
 		return
 	}

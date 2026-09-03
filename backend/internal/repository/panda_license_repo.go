@@ -156,14 +156,14 @@ func (r *pandaLicenseRepository) Apply(ctx context.Context, params service.Panda
 	return item, nil
 }
 
-func (r *pandaLicenseRepository) Activate(ctx context.Context, keyHash, deviceID string, today, now time.Time) (*service.PandaLicense, error) {
+func (r *pandaLicenseRepository) Activate(ctx context.Context, keyHash, deviceID, clientType string, today, now time.Time) (*service.PandaLicense, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	item, err := queryPandaLicenseTx(ctx, tx, `key_hash = $1 FOR UPDATE`, keyHash)
+	item, err := queryPandaLicenseTx(ctx, tx, `key_hash = $1 AND client_type = $2 FOR UPDATE`, keyHash, clientType)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, service.ErrPandaLicenseInvalidKey
 	}
@@ -614,7 +614,7 @@ func buildPandaLicenseWhere(filter service.PandaLicenseListFilter) (string, []an
 		args = append(args, value)
 		clauses = append(clauses, fmt.Sprintf(clause, len(args)))
 	}
-	if clientType := strings.TrimSpace(filter.ClientType); clientType == service.PandaClientTypeRelay || clientType == service.PandaClientTypeBlackjack {
+	if clientType := strings.TrimSpace(filter.ClientType); clientType == service.PandaClientTypeRelay || clientType == service.PandaClientTypeBlackjack || clientType == service.PandaClientTypeNewApp {
 		add(`client_type = $%d`, clientType)
 	}
 
