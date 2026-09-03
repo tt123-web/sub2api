@@ -42,6 +42,7 @@ type pandaLicenseConsumeRequest struct {
 type pandaLicenseImportRecordRequest struct {
 	LicenseID    string  `json:"license_id"`
 	TenantID     string  `json:"tenant_id"`
+	ClientType   string  `json:"client_type"`
 	DeviceID     string  `json:"device_id"`
 	KeyHash      string  `json:"key_hash"`
 	KeyVersion   int     `json:"key_version"`
@@ -158,6 +159,7 @@ func pandaImportRecordFromRequest(req pandaLicenseImportRecordRequest) (service.
 	return service.PandaLicenseImportRecord{
 		LicenseID:    req.LicenseID,
 		TenantID:     req.TenantID,
+		ClientType:   req.ClientType,
 		DeviceID:     req.DeviceID,
 		KeyHash:      req.KeyHash,
 		KeyVersion:   req.KeyVersion,

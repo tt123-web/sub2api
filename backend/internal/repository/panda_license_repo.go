@@ -497,12 +497,12 @@ func (r *pandaLicenseRepository) Import(ctx context.Context, records []service.P
 				license_id, tenant_id, client_type, device_id, key_hash, key_version,
 				verified, disabled, usage_date, used_seconds, created_at,
 				verified_at, key_rotated_at, updated_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 			ON CONFLICT DO NOTHING`,
-			record.LicenseID, record.TenantID, record.DeviceID, record.KeyHash,
-			record.KeyVersion, record.Verified, record.Disabled, record.UsageDate,
-			record.UsedSeconds, record.CreatedAt, record.VerifiedAt,
-			record.KeyRotatedAt, record.UpdatedAt,
+			record.LicenseID, record.TenantID, record.ClientType, record.DeviceID,
+			record.KeyHash, record.KeyVersion, record.Verified, record.Disabled,
+			record.UsageDate, record.UsedSeconds, record.CreatedAt,
+			record.VerifiedAt, record.KeyRotatedAt, record.UpdatedAt,
 		)
 		if err != nil {
 			return result, err

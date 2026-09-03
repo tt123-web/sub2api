@@ -491,6 +491,7 @@ func normalizePandaImportRecord(record *PandaLicenseImportRecord) error {
 	if record.TenantID == "" || len(record.TenantID) > 80 {
 		return ErrPandaLicenseInvalidImport
 	}
+	record.ClientType = normalizePandaClientType(record.ClientType)
 	deviceID, err := normalizePandaDeviceID(record.DeviceID)
 	if err != nil {
 		return ErrPandaLicenseInvalidImport
