@@ -54,7 +54,9 @@ export default {
     clientType: '客户端',
     clientTypes: {
       pandaRelay: '熊猫平台',
-      blackjackDesktop: 'PP 平台'
+      blackjackDesktop: 'PP 平台',
+      newApp: '新 App',
+      unknown: '未知客户端（{type}）'
     },
     verified: '已认证',
     trial: '未认证',

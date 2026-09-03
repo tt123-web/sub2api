@@ -148,8 +148,8 @@
           </template>
 
           <template #cell-client_type="{ row }">
-            <span :class="['badge', row.client_type === 'blackjack_desktop' ? 'badge-info' : 'badge-gray']">
-              {{ row.client_type === 'blackjack_desktop' ? t('admin.pandaLicenses.clientTypes.blackjackDesktop') : t('admin.pandaLicenses.clientTypes.pandaRelay') }}
+            <span :class="['badge', clientTypeMeta(row.client_type).badgeClass]">
+              {{ clientTypeLabel(row.client_type) }}
             </span>
           </template>
 
@@ -513,6 +513,28 @@ type PendingAction = { name: ActionName; license: PandaLicense }
 type ActiveTab = 'licenses' | 'logs'
 type LogLevel = PandaRelayLog['level']
 
+type ClientTypeMeta = {
+  labelKey: string
+  badgeClass: string
+}
+
+// Keep client-type presentation in one extensible dictionary. Adding a new
+// authorization platform only requires adding its value and translation key.
+const CLIENT_TYPE_DICTIONARY: Record<string, ClientTypeMeta> = {
+  panda_relay: {
+    labelKey: 'admin.pandaLicenses.clientTypes.pandaRelay',
+    badgeClass: 'badge-gray'
+  },
+  blackjack_desktop: {
+    labelKey: 'admin.pandaLicenses.clientTypes.blackjackDesktop',
+    badgeClass: 'badge-info'
+  },
+  new_app: {
+    labelKey: 'admin.pandaLicenses.clientTypes.newApp',
+    badgeClass: 'badge-info'
+  }
+}
+
 const { t, te } = useI18n()
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
@@ -561,8 +583,10 @@ const logLevelOptions = computed(() => [
 ])
 const clientTypeOptions = computed(() => [
   { value: '', label: t('admin.pandaLicenses.allClientTypes') },
-  { value: 'panda_relay', label: t('admin.pandaLicenses.clientTypes.pandaRelay') },
-  { value: 'blackjack_desktop', label: t('admin.pandaLicenses.clientTypes.blackjackDesktop') }
+  ...Object.entries(CLIENT_TYPE_DICTIONARY).map(([value, meta]) => ({
+    value,
+    label: t(meta.labelKey)
+  }))
 ])
 const authorizationOptions = computed(() => [
   { value: '', label: t('admin.pandaLicenses.allAuthorization') },
@@ -628,6 +652,26 @@ const pendingActionTitle = computed(() =>
 const pendingActionMessage = computed(() =>
   pendingAction.value ? actionTranslation('confirm', pendingAction.value.name) : ''
 )
+
+function normalizedClientType(value: unknown) {
+  return String(value || '').trim().toLowerCase()
+}
+
+function clientTypeMeta(value: unknown): ClientTypeMeta {
+  const clientType = normalizedClientType(value)
+  return CLIENT_TYPE_DICTIONARY[clientType] || {
+    labelKey: 'admin.pandaLicenses.clientTypes.unknown',
+    badgeClass: 'badge-warning'
+  }
+}
+
+function clientTypeLabel(value: unknown) {
+  const clientType = normalizedClientType(value)
+  const meta = clientTypeMeta(clientType)
+  return meta === CLIENT_TYPE_DICTIONARY[clientType]
+    ? t(meta.labelKey)
+    : t(meta.labelKey, { type: clientType || '-' })
+}
 
 function usagePercent(row: PandaLicense) {
   if (row.trial_seconds_per_day <= 0) return 0

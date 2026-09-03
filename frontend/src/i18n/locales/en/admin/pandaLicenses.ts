@@ -54,7 +54,9 @@ export default {
     clientType: 'Client type',
     clientTypes: {
       pandaRelay: 'Panda platform',
-      blackjackDesktop: 'PP platform'
+      blackjackDesktop: 'PP platform',
+      newApp: 'New app',
+      unknown: 'Unknown client ({type})'
     },
     verified: 'Verified',
     trial: 'Unverified',
