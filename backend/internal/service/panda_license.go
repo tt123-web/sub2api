@@ -417,7 +417,7 @@ func (s *PandaLicenseService) status(item *PandaLicense, now time.Time) PandaLic
 	return PandaLicenseStatus{
 		LicenseID:        item.LicenseID,
 		TenantID:         item.TenantID,
-		ClientType:       item.ClientType,
+		ClientType:       normalizePandaClientType(item.ClientType),
 		Verified:         item.Verified,
 		Disabled:         item.Disabled,
 		RemainingSeconds: remaining,
